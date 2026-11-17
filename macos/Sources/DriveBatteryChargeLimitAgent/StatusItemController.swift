@@ -491,8 +491,6 @@ final class ChargeLimitAgentStatusItemController: NSObject, NSPopoverDelegate {
             return calibratingImage()
         case .protectionUnconfirmed, .temporaryFullChargeRequested:
             return nil
-        case .aboveLimit:
-            return NSImage(systemSymbolName: "battery.75percent", accessibilityDescription: nil)
         case .attentionRequired:
             return NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
         default: return reachedLimitImage()
