@@ -40,7 +40,7 @@ case "${0##*/}" in
             -create) printf 'new plist' > "$3" ;;
             -lint) [ "$SCENARIO" != invalid_plist ] ;;
             -extract)
-                [ "$SCENARIO" != no_readiness ] && [ -f "$6" ] && echo 1.1.2.4
+                [ "$SCENARIO" != no_readiness ] && [ -f "$6" ] && echo 1.1.2.5
                 ;;
             *) exit 97 ;;
         esac ;;

@@ -11,7 +11,7 @@ import Foundation
 import IOKit
 import IOKit.ps
 
-private let helperVersion = "1.1.2.4"
+private let helperVersion = "1.1.2.5"
 private let statusHeartbeatInterval: TimeInterval = 10
 
 private enum HelperExit: Int32 {
@@ -362,8 +362,13 @@ private func readBattery() -> BatteryReading? {
     )
 }
 
-/// Check the adapter again at the bridge's write boundary. This is independent
-/// of the reported battery percentage, which can be unavailable.
+private func systemPowerSourceType() -> String? {
+    guard let snapshot = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+          let type = IOPSGetProvidingPowerSourceType(snapshot)?.takeUnretainedValue() else { return nil }
+    return type as String
+}
+
+/// Check the adapter again at the bridge's write boundary, independently of battery percentage.
 private func powerUIExternalPowerConfirmed() -> Bool {
     let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
     guard service != 0 else { return false }
@@ -374,9 +379,7 @@ private func powerUIExternalPowerConfirmed() -> Bool {
     }
     guard (read("AppleRawExternalConnected") ?? read("ExternalConnected")) == true else { return false }
     if let adapter = SMC.read("AC-W", size: 1)?.first { return adapter > 0 && adapter != 0xFF }
-    guard let sources = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
-          let type = IOPSGetProvidingPowerSourceType(sources)?.takeUnretainedValue() else { return false }
-    return type as String == kIOPSACPowerValue
+    return systemPowerSourceType() == kIOPSACPowerValue
 }
 
 private final class ChargeActuator {
@@ -1167,6 +1170,7 @@ private var previousStatus: StatusSnapshot?
 let machine = ChargeProtectionStateMachine()
 var applicationRemovalMonitor = ApplicationRemovalMonitor()
 var powerUICoordinator = PowerUIProtectionCoordinator()
+var temporaryFullChargeSession = TemporaryFullChargeSession()
 
 private func deferToSystemIfNeeded(
     configuration: ChargeProtectionConfiguration,
@@ -1239,6 +1243,7 @@ while true {
         cleanUpAfterApplicationRemoval(arguments)
     }
     guard var configuration = secureConfiguration(at: arguments.configurationURL, ownerUID: arguments.ownerUID) else {
+        temporaryFullChargeSession = TemporaryFullChargeSession()
         if holdingLimit != nil || actuator.hasOwnedPowerUIState {
             if actuator.allowCharging() { holdingLimit = nil }
         }
@@ -1264,6 +1269,7 @@ while true {
     }
     if ChargeProtectionAvailability.nativeLimitAvailable(on: currentOSVersion),
        configuration.managementMode != .softwareManaged {
+        temporaryFullChargeSession = TemporaryFullChargeSession()
         if holdingLimit != nil { _ = actuator.allowCharging(); holdingLimit = nil }
         writeTerminalStatus(
             configuration: configuration,
@@ -1285,6 +1291,7 @@ while true {
         continue
     }
     if !configuration.enabled {
+        temporaryFullChargeSession = TemporaryFullChargeSession()
         powerUICoordinator.reset()
         systemOverrideTracker = SystemChargeOverrideTracker()
         systemCalibrationTracker = SystemCalibrationTracker()
@@ -1323,14 +1330,51 @@ while true {
     }
     wasEnabled = true
 
+    let temporaryChargeBattery = configuration.temporaryFullCharge ? readBattery() : nil
+    let usingBatteryPower: Bool?
+    switch temporaryChargeBattery != nil ? systemPowerSourceType() : nil {
+    case kIOPSBatteryPowerValue: usingBatteryPower = true
+    case kIOPSACPowerValue: usingBatteryPower = false
+    default: usingBatteryPower = nil
+    }
+    if temporaryFullChargeSession.shouldEnd(
+        configuration: configuration,
+        adapterConnected: temporaryChargeBattery?.charge.adapterConnected,
+        systemAdapterConnected: temporaryChargeBattery?.systemAdapterConnected,
+        usingBatteryPower: usingBatteryPower
+    ) {
+        // Ignore a configuration that changed while sampling disconnection.
+        guard secureConfiguration(at: arguments.configurationURL, ownerUID: arguments.ownerUID) == configuration else {
+            continue
+        }
+        configuration.temporaryFullCharge = false
+        configuration.renewRevision()
+        guard writeConfiguration(configuration, to: arguments.configurationURL, ownerUID: arguments.ownerUID) else {
+            JSONLineLogger.write(
+                "error",
+                category: "charge",
+                event: "temporary_full_disconnect_save_failed",
+                message: "Could not clear the app’s temporary full charge. The helper will retry."
+            )
+            Thread.sleep(forTimeInterval: 5)
+            continue
+        }
+        JSONLineLogger.write(
+            "info",
+            category: "charge",
+            event: "temporary_full_disconnected",
+            message: "The app’s temporary full charge ended after disconnection. The saved charge limit will apply on reconnect."
+        )
+    }
+
     // Both system reasons take precedence over telemetry maintenance and
     // control. Unknown reads after a confirmed pause cannot cancel it.
-    if deferToSystemIfNeeded(configuration: configuration) {
+    if deferToSystemIfNeeded(configuration: configuration, battery: temporaryChargeBattery) {
         Thread.sleep(forTimeInterval: 5)
         continue
     }
 
-    guard let battery = readBattery() else {
+    guard let battery = temporaryChargeBattery ?? readBattery() else {
         if actuator.method == .powerUIOptimized80,
            configuration.fixedLimit == .eighty,
            !configuration.temporaryFullCharge,

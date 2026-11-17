@@ -1,6 +1,6 @@
 import Foundation
 
-let applicationVersion = "1.3"
+let applicationVersion = "1.3.1"
 
 enum HealthState: String, Codable, Sendable {
     case good

@@ -208,6 +208,37 @@ public struct ChargeStateDecision: Equatable, Sendable {
     }
 }
 
+/// Require two uninterrupted helper samples before ending the app's override.
+public struct TemporaryFullChargeSession: Sendable {
+    private var sawExternalPower = false
+    private var disconnectedConfiguration: ChargeProtectionConfiguration?
+
+    public init() {}
+
+    public mutating func shouldEnd(
+        configuration: ChargeProtectionConfiguration,
+        adapterConnected: Bool?,
+        systemAdapterConnected: Bool?,
+        usingBatteryPower: Bool?
+    ) -> Bool {
+        guard configuration.enabled, configuration.temporaryFullCharge else {
+            self = TemporaryFullChargeSession()
+            return false
+        }
+        if adapterConnected == true, systemAdapterConnected == true, usingBatteryPower == false {
+            sawExternalPower = true
+        }
+        guard sawExternalPower, adapterConnected == false,
+              systemAdapterConnected == false, usingBatteryPower == true else {
+            disconnectedConfiguration = nil
+            return false
+        }
+        let confirmed = disconnectedConfiguration == configuration
+        disconnectedConfiguration = configuration
+        return confirmed
+    }
+}
+
 public struct ChargeProtectionStateMachine: Sendable {
     public init() {}
 

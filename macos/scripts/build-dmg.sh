@@ -4,13 +4,13 @@ set -euo pipefail
 script_dir="${0:A:h}"
 project_dir="${script_dir:h}"
 dist_dir="${DBHV_DIST_DIR:-${project_dir}/dist}"
-version="1.3"
+version="1.3.1"
 app_name="Drive & Battery Health Viewer"
 artifact_name="DriveBatteryHealthViewer_v${version}${DBHV_ARTIFACT_SUFFIX:-}_macOS_Universal"
-volume_name="Drive & Battery Health Viewer ${version}"
+volume_name="Drive & Battery Health Viewer ${version}${DBHV_DMG_VOLUME_SUFFIX:-}"
 archive="${dist_dir}/${artifact_name}.zip"
 output="${dist_dir}/${artifact_name}.dmg"
-bundle_build="53"
+bundle_build="54"
 bundle_identifier="com.chengxin.drive-battery-health-viewer"
 minimum_system="13.0"
 smartctl_source_sha256="690b83ca331378da9ea0d9d61008c4b22dde391387b9bbad7f29387f2595f76e"
@@ -63,8 +63,7 @@ mkdir -p "${tool_cache}"
 CLANG_MODULE_CACHE_PATH="${tool_cache}" SWIFT_MODULECACHE_PATH="${tool_cache}" \
     swift "${script_dir}/RenderDMGBackground.swift" \
         "${workspace}/background.png" \
-        "${workspace}/background@2x.png" \
-        "${version}"
+        "${workspace}/background@2x.png"
 tiffutil -cathidpicheck \
     "${workspace}/background.png" \
     "${workspace}/background@2x.png" \

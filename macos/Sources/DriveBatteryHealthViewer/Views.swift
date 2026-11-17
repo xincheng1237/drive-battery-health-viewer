@@ -2077,7 +2077,7 @@ struct ChangelogRelease: Identifiable {
     let sections: [ChangelogSection]
 
     static func localized(for language: AppLanguage) -> [ChangelogRelease] {
-        [ChangelogRelease(version: applicationVersion, sections: [
+        [ChangelogRelease(version: "1.3", sections: [
             ChangelogSection(kind: .performance, items: [
                 L10n.text("release13Monitoring", language),
                 L10n.text("release13Performance", language),

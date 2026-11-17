@@ -1,14 +1,13 @@
 import AppKit
 import Foundation
 
-guard CommandLine.arguments.count == 4 else {
-    FileHandle.standardError.write(Data("Usage: RenderDMGBackground.swift <1x.png> <2x.png> <version>\n".utf8))
+guard CommandLine.arguments.count == 3 else {
+    FileHandle.standardError.write(Data("Usage: RenderDMGBackground.swift <1x.png> <2x.png>\n".utf8))
     exit(2)
 }
 
 let output1x = URL(fileURLWithPath: CommandLine.arguments[1])
 let output2x = URL(fileURLWithPath: CommandLine.arguments[2])
-let version = CommandLine.arguments[3]
 let logicalSize = NSSize(width: 720, height: 450)
 
 func color(_ red: Int, _ green: Int, _ blue: Int, alpha: CGFloat = 1) -> NSColor {
@@ -17,19 +16,6 @@ func color(_ red: Int, _ green: Int, _ blue: Int, alpha: CGFloat = 1) -> NSColor
         green: CGFloat(green) / 255,
         blue: CGFloat(blue) / 255,
         alpha: alpha
-    )
-}
-
-func centeredText(_ text: String, rect: NSRect, font: NSFont, color: NSColor) {
-    let paragraph = NSMutableParagraphStyle()
-    paragraph.alignment = .center
-    (text as NSString).draw(
-        in: rect,
-        withAttributes: [
-            .font: font,
-            .foregroundColor: color,
-            .paragraphStyle: paragraph
-        ]
     )
 }
 
@@ -77,28 +63,9 @@ func render(scale: Int, to destination: URL) throws {
     color(77, 189, 255, alpha: 0.07).setFill()
     NSBezierPath(ovalIn: NSRect(x: 520, y: -70, width: 280, height: 250)).fill()
 
-    centeredText(
-        "安装硬盘与电池健康查看器",
-        rect: NSRect(x: 60, y: 374, width: 600, height: 38),
-        font: .systemFont(ofSize: 27, weight: .semibold),
-        color: color(30, 38, 50)
-    )
-    centeredText(
-        "拖入“应用程序”以完成安装。",
-        rect: NSRect(x: 70, y: 344, width: 580, height: 22),
-        font: .systemFont(ofSize: 13.5, weight: .medium),
-        color: color(91, 103, 121)
-    )
-    centeredText(
-        "替换旧版本前请先退出应用；安装后可从“应用程序”或 Spotlight 打开。",
-        rect: NSRect(x: 70, y: 320, width: 580, height: 22),
-        font: .systemFont(ofSize: 12.5, weight: .regular),
-        color: color(91, 103, 121)
-    )
-
     let tileFill = color(255, 255, 255, alpha: 0.72)
     let tileStroke = color(47, 143, 247, alpha: 0.12)
-    // Finder draws item labels itself. The app name wraps to two lines, so the
+    // Finder draws localized item labels. The app name may wrap to two lines, so the
     // matching tiles extend far enough below both icon slots to contain either
     // a one-line or two-line label without changing their shared baseline.
     drawRoundedRect(NSRect(x: 102, y: 108, width: 176, height: 202), radius: 30, fill: tileFill, stroke: tileStroke)
@@ -127,13 +94,6 @@ func render(scale: Int, to destination: URL) throws {
     arrowHead.lineWidth = 5
     color(27, 132, 255).setStroke()
     arrowHead.stroke()
-
-    centeredText(
-        "Drive & Battery Health Viewer  ·  v\(version)",
-        rect: NSRect(x: 80, y: 35, width: 560, height: 22),
-        font: .systemFont(ofSize: 11.5, weight: .medium),
-        color: color(111, 124, 143)
-    )
 
     NSGraphicsContext.restoreGraphicsState()
     guard let data = bitmap.representation(using: .png, properties: [.compressionFactor: 0.92]) else {
