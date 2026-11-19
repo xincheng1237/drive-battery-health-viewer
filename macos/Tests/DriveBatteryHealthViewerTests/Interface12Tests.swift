@@ -113,6 +113,54 @@ struct Interface12Tests {
         #expect(model.reportTextSize == 13)
     }
 
+    @Test @MainActor func changelogUsesFixedWidthNativeScrollbar() async throws {
+        let (controller, model, defaults, suite, _) = try await fixture()
+        let window = try #require(controller.window)
+        defer {
+            window.close()
+            model.stopLiveHardwareMonitoring()
+            model.stopChargeProtectionMonitoring()
+            defaults.removePersistentDomain(forName: suite)
+        }
+        NSApp.setActivationPolicy(.regular)
+        controller.showWindow(nil)
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        try await Task.sleep(for: .milliseconds(200))
+        let overviewScroll = try #require(views(controller.detailController.view)
+            .compactMap { $0 as? NSScrollView }.first)
+        let overviewStyle = overviewScroll.scrollerStyle
+
+        for size in [DisplaySize.standard, .extraLarge] {
+            model.displaySize = size
+            model.showsChangelog = true
+            try await Task.sleep(for: .milliseconds(250))
+            let sheet = try #require(window.attachedSheet)
+            let content = try #require(sheet.contentView)
+            let scroll = try #require(views(content).compactMap { $0 as? NSScrollView }.first)
+            let scroller = try #require(scroll.verticalScroller)
+            let document = try #require(scroll.documentView)
+            #expect(scroll.scrollerStyle == .legacy)
+            #expect(scroller.scrollerStyle == .legacy)
+            #expect(scroll.autohidesScrollers)
+            #expect(!scroll.hasHorizontalScroller)
+            #expect(overviewScroll.scrollerStyle == overviewStyle)
+            let width = scroller.bounds.width
+            #expect(width == NSScroller.scrollerWidth(for: scroller.controlSize, scrollerStyle: .legacy))
+            for fraction in [0.0, 0.5, 1.0] {
+                let travel = max(0, document.bounds.height - scroll.contentView.bounds.height)
+                scroll.contentView.scroll(to: NSPoint(x: 0, y: travel * fraction))
+                scroll.reflectScrolledClipView(scroll.contentView)
+                sheet.displayIfNeeded()
+                try await Task.sleep(for: .milliseconds(100))
+                #expect(scroller.bounds.width == width)
+                #expect(scroll.contentView.bounds.minY >= 0)
+            }
+            model.showsChangelog = false
+            try await Task.sleep(for: .milliseconds(220))
+        }
+    }
+
     @Test @MainActor func rapidReportSelectionKeepsLatestRecordAndReaderControlsStable() async throws {
         let (controller, model, defaults, suite, _) = try await fixture()
         let window = try #require(controller.window)

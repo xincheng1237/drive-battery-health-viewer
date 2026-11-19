@@ -2020,7 +2020,7 @@ struct ChangelogView: View {
                 Button(model.t("done")) { dismiss() }.keyboardShortcut(.defaultAction)
             }
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 22 * displaySize.scale) {
+                VStack(alignment: .leading, spacing: 22 * displaySize.scale) {
                     ForEach(releases) { release in
                         VStack(alignment: .leading, spacing: 10 * displaySize.scale) {
                             Text(L10n.format("version", model.language, release.version))
@@ -2052,6 +2052,7 @@ struct ChangelogView: View {
                 .interfacePadding(.trailing, 14)
                 .interfacePadding(.vertical, 12)
                 .textSelection(.enabled)
+                .background(ChangelogScrollBarStyle())
             }
             .mask(ScrollEdgeFade(length: 12 * displaySize.scale))
         }
