@@ -113,7 +113,7 @@ struct Interface12Tests {
         #expect(model.reportTextSize == 13)
     }
 
-    @Test @MainActor func changelogUsesFixedWidthNativeScrollbar() async throws {
+    @Test @MainActor func changelogScrollbarWidensAndImmediatelyRetracts() async throws {
         let (controller, model, defaults, suite, _) = try await fixture()
         let window = try #require(controller.window)
         defer {
@@ -138,7 +138,7 @@ struct Interface12Tests {
             let sheet = try #require(window.attachedSheet)
             let content = try #require(sheet.contentView)
             let scroll = try #require(views(content).compactMap { $0 as? NSScrollView }.first)
-            let scroller = try #require(scroll.verticalScroller)
+            let scroller = try #require(scroll.verticalScroller as? ChangelogScrollBarStyle.ThumbScroller)
             let document = try #require(scroll.documentView)
             #expect(scroll.scrollerStyle == .legacy)
             #expect(scroller.scrollerStyle == .legacy)
@@ -156,6 +156,26 @@ struct Interface12Tests {
                 #expect(scroller.bounds.width == width)
                 #expect(scroll.contentView.bounds.minY >= 0)
             }
+            let interaction = try #require(NSEvent.enterExitEvent(
+                with: .mouseEntered, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: sheet.windowNumber, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil
+            ))
+            scroller.mouseExited(with: interaction)
+            let compact = scroller.thumb.affineTransform().a
+            #expect(compact == 0.5)
+            scroller.mouseEntered(with: interaction)
+            #expect(scroller.thumb.affineTransform().a == 1)
+            try await Task.sleep(for: .milliseconds(35))
+            scroller.mouseExited(with: interaction)
+            #expect(scroller.thumb.affineTransform().a == compact)
+            if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                let transition = try #require(scroller.thumb.animation(forKey: "thumbWidth") as? CABasicAnimation)
+                #expect(transition.beginTime == 0)
+                #expect(transition.duration <= 0.15)
+                let targetScale = try #require(transition.toValue as? NSNumber)
+                #expect(abs(targetScale.doubleValue - Double(compact)) < 0.001)
+            }
+            #expect(scroller.bounds.width == width)
             model.showsChangelog = false
             try await Task.sleep(for: .milliseconds(220))
         }
