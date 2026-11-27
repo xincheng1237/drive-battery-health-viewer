@@ -31,6 +31,7 @@ enum AgentL10n {
     private static let values: [AgentLanguage: [String: String]] = [
         .english: [
             "reached": "Charge limit reached (%d%%)",
+            "systemPowerUIPaused": "macOS has paused charging. The app’s 80% limit is not active.",
             "aboveLimit": "Charge protection active · Above the %d%% limit",
             "active": "Charge protection enabled (%d%% limit)",
             "unconfirmed": "Charge protection status unconfirmed",
@@ -54,6 +55,7 @@ enum AgentL10n {
         ],
         .simplifiedChinese: [
             "reached": "已到达设定电量（%d%%）",
+            "systemPowerUIPaused": "macOS 已暂停充电，应用设置的 80% 上限尚未生效。",
             "aboveLimit": "充电保护已生效，电量高于 %d%% 上限",
             "active": "充电保护已启用（上限 %d%%）",
             "unconfirmed": "充电保护状态待确认",
@@ -77,6 +79,7 @@ enum AgentL10n {
         ],
         .russian: [
             "reached": "Достигнут предел заряда (%d%%)",
+            "systemPowerUIPaused": "macOS приостановила зарядку. Лимит 80% в приложении пока не действует.",
             "aboveLimit": "Защита зарядки активна · Заряд выше лимита %d%%",
             "active": "Защита зарядки включена (предел %d%%)",
             "unconfirmed": "Состояние защиты зарядки не подтверждено",
@@ -98,6 +101,7 @@ enum AgentL10n {
         ],
         .french: [
             "reached": "Limite de charge atteinte (%d%%)",
+            "systemPowerUIPaused": "macOS a suspendu la charge. La limite de 80 % de l’app n’est pas encore active.",
             "aboveLimit": "Protection active · Charge au-dessus de la limite de %d%%",
             "active": "Protection de charge activée (limite de %d %%)",
             "unconfirmed": "État de la protection de charge à confirmer",
@@ -119,6 +123,7 @@ enum AgentL10n {
         ],
         .german: [
             "reached": "Ladegrenze erreicht (%d%%)",
+            "systemPowerUIPaused": "macOS hat das Laden pausiert. Die 80-%-Grenze der App ist noch nicht aktiv.",
             "aboveLimit": "Ladeschutz aktiv · Ladestand über dem Limit von %d%%",
             "active": "Ladeschutz aktiviert (Grenze: %d %%)",
             "unconfirmed": "Ladeschutzstatus nicht bestätigt",
@@ -140,6 +145,7 @@ enum AgentL10n {
         ],
         .korean: [
             "reached": "설정한 충전량에 도달함(%d%%)",
+            "systemPowerUIPaused": "macOS가 충전을 일시 중지했습니다. 앱의 80% 한도는 아직 적용되지 않았습니다.",
             "aboveLimit": "충전 보호 작동 중 · 충전량이 %d%% 한도 초과",
             "active": "충전 보호가 켜짐(한도 %d%%)",
             "unconfirmed": "충전 보호 상태 확인 대기 중",
@@ -161,6 +167,7 @@ enum AgentL10n {
         ],
         .japanese: [
             "reached": "設定した充電量に到達（%d%%）",
+            "systemPowerUIPaused": "macOS が充電を一時停止しています。アプリの 80% 上限はまだ適用されていません。",
             "aboveLimit": "充電保護が有効 · 現在の充電量は上限 %d%% を超えています",
             "active": "充電保護が有効（上限 %d%%）",
             "unconfirmed": "充電保護の状態は未確認です",
@@ -198,6 +205,7 @@ enum AgentL10n {
 enum ChargeLimitAgentPresentationState: Equatable {
     case protectionActive
     case protectionUnconfirmed
+    case systemPausedAtLimit
     case limitReached
     case aboveLimit
     case temporaryFullChargeRequested
@@ -230,6 +238,9 @@ enum ChargeLimitAgentPresentationState: Equatable {
         if configuration.enabled, configuration.fixedLimit != .oneHundred, configuration.temporaryFullCharge {
             return confirmsTemporaryFullCharge(configuration: configuration, status: status, now: now)
                 ? .temporaryFullCharge : .temporaryFullChargeRequested
+        }
+        if resolvedUnownedPowerUIObservation(configuration: configuration, status: status, now: now) == .pausedAtLimit {
+            return .systemPausedAtLimit
         }
         if configuration.enabled, configuration.fixedLimit != .oneHundred,
            !hasCurrentChargeProtectionReport(configuration: configuration, status: status, now: now) {
@@ -332,7 +343,7 @@ final class ChargeLimitAgentModel: ObservableObject {
         switch presentationState {
         case .systemCalibration, .systemCalibrationAwaitingConfirmation,
              .systemTemporaryFullCharge, .systemFullChargeAwaitingConfirmation,
-             .attentionRequired:
+             .attentionRequired, .systemPausedAtLimit:
             return true
         case .temporaryFullChargeRequested, .temporaryFullCharge:
             return false
@@ -366,12 +377,18 @@ final class ChargeLimitAgentModel: ObservableObject {
         systemCalibrationState?.defersChargeControl == true || systemChargeOverrideState?.defersChargeControl == true
     }
 
+    var unownedPowerUIObservation: UnownedPowerUIObservation? {
+        resolvedUnownedPowerUIObservation(configuration: configuration, status: status)
+    }
+
     var statusItemLabel: String {
         switch presentationState {
         case .protectionActive:
             return AgentL10n.active(configuration.fixedLimit.rawValue, language: language)
         case .protectionUnconfirmed:
             return AgentL10n.text("unconfirmed", language: language)
+        case .systemPausedAtLimit:
+            return AgentL10n.text("systemPowerUIPaused", language: language)
         case .limitReached:
             return AgentL10n.reached(configuration.fixedLimit.rawValue, language: language)
         case .aboveLimit:
@@ -416,7 +433,8 @@ final class ChargeLimitAgentModel: ObservableObject {
 
     func toggleTemporaryFullCharge() {
         guard availability.permitsSoftwareControls,
-              configuration.enabled, configuration.fixedLimit != .oneHundred else { return }
+              configuration.enabled, configuration.fixedLimit != .oneHundred,
+              configuration.temporaryFullCharge || unownedPowerUIObservation == nil else { return }
         updateConfiguration { $0.temporaryFullCharge.toggle() }
     }
 

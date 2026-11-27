@@ -11,6 +11,11 @@ import tempfile
 MACOS = Path(__file__).resolve().parents[2]
 INSTALLER = MACOS / "Resources/ChargeProtection/install-charge-helper.sh"
 IDENTIFIER = "com.chengxin.drivebatteryhealthviewer.chargehelper"
+HELPER_SOURCE = MACOS / "Sources/DriveBatteryChargeHelper/main.swift"
+HELPER_VERSION = re.search(
+    r'private let helperVersion = "(\d+(?:\.\d+)+)"',
+    HELPER_SOURCE.read_text(),
+).group(1)
 
 MOCK = r"""#!/bin/sh
 set -eu
@@ -40,7 +45,7 @@ case "${0##*/}" in
             -create) printf 'new plist' > "$3" ;;
             -lint) [ "$SCENARIO" != invalid_plist ] ;;
             -extract)
-                [ "$SCENARIO" != no_readiness ] && [ -f "$6" ] && echo 1.1.2.5
+                [ "$SCENARIO" != no_readiness ] && [ -f "$6" ] && echo "$TEST_HELPER_VERSION"
                 ;;
             *) exit 97 ;;
         esac ;;
@@ -155,7 +160,7 @@ def run(source, scenario, fixture, old_build=49):
         script = root / "installer.sh"
         script.write_text(re.sub(pattern, lambda match: substitutions[match[0]], source))
         env = dict(os.environ, PATH=f"{root}/bin:/usr/bin:/bin", SCENARIO=scenario,
-                   TEST_LABEL=IDENTIFIER, TEST_HOME=str(root / "home"), TEST_CONFIG=str(config),
+                   TEST_LABEL=IDENTIFIER, TEST_HELPER_VERSION=HELPER_VERSION, TEST_HOME=str(root / "home"), TEST_CONFIG=str(config),
                    TEST_TRACE=str(trace), TEST_JOB=str(job), TEST_STATE=str(state), OLD_BUILD=str(old_build),
                    TEST_FIXTURE=str(fixture), TEST_STOP_REQUESTED=str(root / "stop_requested"),
                    TEST_BASELINE="topOff" if scenario == "provisional" else scenario)

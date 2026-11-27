@@ -16,7 +16,7 @@ struct UpdateAndWindowTests {
         let data = try Data(contentsOf: package.appendingPathComponent("Info.plist"))
         let info = try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
         #expect(info["CFBundleShortVersionString"] as? String == applicationVersion)
-        #expect(info["CFBundleVersion"] as? String == "56")
+        #expect(info["CFBundleVersion"] as? String == "71")
         #expect(info["SURequireSignedFeed"] as? Bool == true)
         #expect(info["SUVerifyUpdateBeforeExtraction"] as? Bool == true)
         #expect(info["SUSignedFeedFailureExpirationInterval"] as? Int == 0)
@@ -43,30 +43,54 @@ struct UpdateAndWindowTests {
         let info = try #require(PropertyListSerialization.propertyList(from: Data(contentsOf: package.appendingPathComponent("Info.plist")), format: nil) as? [String: Any])
         let keyString = try #require(info["SUPublicEDKey"] as? String)
         let key = try Curve25519.Signing.PublicKey(rawRepresentation: #require(Data(base64Encoded: keyString)))
-        #expect(length > 0 && length < data.count)
+        try #require(length > 0 && length < data.count)
         let signed = Data(data.prefix(length))
-        #expect(key.isValidSignature(signature, for: signed))
+        let trailer = """
+            <!-- sparkle-signatures:
+            edSignature: \(signature.base64EncodedString())
+            length: \(length)
+            -->
+
+            """
+        #expect(data.suffix(from: length) == Data(trailer.utf8))
+        try #require(key.isValidSignature(signature, for: signed))
         var tampered = signed
         tampered[0] ^= 1
         #expect(!key.isValidSignature(signature, for: tampered))
-        let document = try XMLDocument(data: data)
+
+        // This is the published feed baseline. The local Beta has its own
+        // version and build assertions in the Info.plist test above.
+        let releases = [
+            (version: "1.3", build: "53", filename: "DriveBatteryHealthViewer_v1.3-build53_macOS_Universal.zip",
+             length: "6578002", signature: "fLAyw8JsLVMZp3tA9eJa30ytN0zWg+1jwWyzKKj3lJgjIzfcmQqi8SEkshWPu+zpjOkNMCHv6kDC0WLGWJFXCw=="),
+            (version: "1.2", build: "35", filename: "DriveBatteryHealthViewer_v1.2_build35_macOS_Universal.zip",
+             length: "6281935", signature: "s59yoc1xqriUkT63vykjdreMZF1DFx3k3I9qSnNwY0ChBhtfMCSLxC5zQ0mkuCQ7PiCdboEXCQM3OCFsl8eyDA==")
+        ]
+        let expectedLanguages: Set<String> = ["en", "zh-Hans", "ru", "fr", "de", "ko", "ja"]
+        let document = try XMLDocument(data: signed)
         let items = try document.nodes(forXPath: "/rss/channel/item")
-        if items.isEmpty {
-            #expect(try document.nodes(forXPath: "/rss/channel/description").first?.stringValue?.contains("withdrawn") == true)
-            return
+        try #require(items.count == releases.count)
+
+        for (item, release) in zip(items, releases) {
+            let descriptions = try item.nodes(forXPath: "./description")
+            let languages = descriptions.compactMap { ($0 as? XMLElement)?.attribute(forName: "xml:lang")?.stringValue }
+            #expect(descriptions.count == expectedLanguages.count)
+            #expect(languages.count == descriptions.count)
+            #expect(Set(languages) == expectedLanguages)
+
+            let builds = try item.nodes(forXPath: "./sparkle:version").compactMap(\.stringValue)
+            let versions = try item.nodes(forXPath: "./sparkle:shortVersionString").compactMap(\.stringValue)
+            #expect(builds == [release.build])
+            #expect(versions == [release.version])
+
+            let enclosures = try item.nodes(forXPath: "./enclosure")
+            try #require(enclosures.count == 1)
+            let enclosure = try #require(enclosures.first as? XMLElement)
+            let releaseURL = "https://github.com/xincheng1237/drive-battery-health-viewer/releases/download/v\(release.version)"
+            #expect(enclosure.attribute(forName: "url")?.stringValue == "\(releaseURL)/\(release.filename)")
+            #expect(enclosure.attribute(forName: "length")?.stringValue == release.length)
+            #expect(enclosure.attribute(forName: "sparkle:edSignature")?.stringValue == release.signature)
         }
-        let descriptions = try document.nodes(forXPath: "/rss/channel/item/description")
-        #expect(descriptions.count == 7)
-        for language in ["en", "zh-Hans", "ru", "fr", "de", "ko", "ja"] {
-            #expect(descriptions.contains { ($0 as? XMLElement)?.attribute(forName: "xml:lang")?.stringValue == language })
-        }
-        // The public signed feed still points to the published build.
-        let version = "1.2"
-        let build = "35"
-        #expect(try document.nodes(forXPath: "/rss/channel/item/sparkle:version").first?.stringValue == build)
-        #expect(try document.nodes(forXPath: "/rss/channel/item/sparkle:shortVersionString").first?.stringValue == version)
-        let enclosure = try #require(document.nodes(forXPath: "/rss/channel/item/enclosure").first as? XMLElement)
-        #expect(enclosure.attribute(forName: "url")?.stringValue == "https://github.com/xincheng1237/drive-battery-health-viewer/releases/download/v\(version)/DriveBatteryHealthViewer_v\(version)_build\(build)_macOS_Universal.zip")
     }
 
     @Test @MainActor func samePublicVersionUsesIncreasingBuildNumbers() {

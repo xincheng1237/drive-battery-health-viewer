@@ -224,6 +224,10 @@ final class ChargeProtectionManager: ObservableObject {
         confirmsTemporaryFullCharge(configuration: configuration, status: status)
     }
 
+    var unownedPowerUIObservation: UnownedPowerUIObservation? {
+        resolvedUnownedPowerUIObservation(configuration: configuration, status: status)
+    }
+
     var isWaitingForBatteryBelowFull: Bool {
         pendingPowerUIPolicyReport(configuration: configuration, status: status)?.batteryPercentage == 100
     }
@@ -361,7 +365,8 @@ final class ChargeProtectionManager: ObservableObject {
 
     func beginTemporaryFullCharge() {
         guard configuration.enabled, availability.permitsSoftwareControls,
-              configuration.fixedLimit != .oneHundred else { return }
+              configuration.fixedLimit != .oneHundred,
+              unownedPowerUIObservation == nil else { return }
         updateConfiguration { $0.temporaryFullCharge = true }
         logger.log(.info, category: "charge", event: "temporary_full_started", message: "A one-time full charge was requested.")
     }

@@ -798,6 +798,12 @@ public struct PowerUIOverchargeMonitor: Equatable, Sendable {
     }
 }
 
+/// Read-only observations of an active policy with no DBHV ownership record.
+public enum UnownedPowerUIObservation: String, Codable, Sendable {
+    case waitingForSystem
+    case pausedAtLimit
+}
+
 public struct PowerUIProtectionCoordinator: Sendable {
     public struct Input: Equatable, Sendable {
         public var batteryPercentage: Int
@@ -809,6 +815,7 @@ public struct PowerUIProtectionCoordinator: Sendable {
         public var temporarilyDisabled: Bool
         public var calibrationSuspended: Bool
         public var hasOwnership: Bool
+        public var ownershipMarkerMissing: Bool
         public var isHoldApplied: Bool
         public var pauseSignalsKnown: Bool
         public var powerUIActive: Bool
@@ -823,6 +830,7 @@ public struct PowerUIProtectionCoordinator: Sendable {
             temporarilyDisabled: Bool = false,
             calibrationSuspended: Bool = false,
             hasOwnership: Bool = true,
+            ownershipMarkerMissing: Bool = false,
             isHoldApplied: Bool = false,
             pauseSignalsKnown: Bool = true,
             powerUIActive: Bool = true
@@ -836,6 +844,7 @@ public struct PowerUIProtectionCoordinator: Sendable {
             self.temporarilyDisabled = temporarilyDisabled
             self.calibrationSuspended = calibrationSuspended
             self.hasOwnership = hasOwnership
+            self.ownershipMarkerMissing = ownershipMarkerMissing
             self.isHoldApplied = isHoldApplied
             self.pauseSignalsKnown = pauseSignalsKnown
             self.powerUIActive = powerUIActive
@@ -849,6 +858,7 @@ public struct PowerUIProtectionCoordinator: Sendable {
         public var policyConfirmed: Bool
         public var overchargeState: PowerUIOverchargeMonitor.State
         public var errorMessage: String?
+        public var unownedObservation: UnownedPowerUIObservation? = nil
     }
 
     private var schedule = PowerUIRequestSchedule()
@@ -857,6 +867,7 @@ public struct PowerUIProtectionCoordinator: Sendable {
     private var rejectedRequest = false
     private var attemptedRecovery = false
     private var holdObservedAt: ContinuousClock.Instant?
+    private var unownedPauseObservedAt: ContinuousClock.Instant?
 
     public init() {}
 
@@ -864,6 +875,7 @@ public struct PowerUIProtectionCoordinator: Sendable {
         rejectedRequest = false
         attemptedRecovery = false
         holdObservedAt = nil
+        unownedPauseObservedAt = nil
         schedule = PowerUIRequestSchedule()
         overchargeMonitor.reset()
     }
@@ -923,12 +935,26 @@ public struct PowerUIProtectionCoordinator: Sendable {
             } else {
                 // An unreadable sample must not erase a retry already on backoff.
                 holdObservedAt = nil
+                unownedPauseObservedAt = nil
                 overchargeMonitor.reset()
             }
             return Decision(request: nil, managed: false, holding: false, policyConfirmed: false,
                             overchargeState: .unmanaged, errorMessage: nil)
         }
         let managed = isManaged(input: input)
+        // CP1 and CP2 may be Apple's existing policy. While they are active,
+        // a missing marker leaves no authority to submit, renew, or reset it.
+        let existingUnownedPolicy = input.ownershipMarkerMissing && !input.hasOwnership &&
+            input.powerUIActive && (input.checkpoint == 1 || input.checkpoint == 2)
+        if existingUnownedPolicy {
+            rejectedRequest = false
+            if schedule.hasFailed { schedule = PowerUIRequestSchedule() }
+        }
+        let pausedAtLimit = existingUnownedPolicy && input.checkpoint == 2 &&
+            input.engaged && input.isHoldApplied && input.isCharging == false &&
+            (80..<100).contains(input.batteryPercentage)
+        unownedPauseObservedAt = pausedAtLimit ? (unownedPauseObservedAt ?? now) : nil
+        let stableSystemPause = unownedPauseObservedAt.map { $0.duration(to: now) >= .seconds(4) } ?? false
         let overchargeState: PowerUIOverchargeMonitor.State
         if let isCharging = input.isCharging {
             overchargeState = overchargeMonitor.update(
@@ -955,7 +981,7 @@ public struct PowerUIProtectionCoordinator: Sendable {
             error = rejectedRequest && !policyConfirmed(input) && input.batteryPercentage < 100
                 ? "Native PowerUI 80% engagement failed" : nil
         }
-        let request = schedule.request(
+        let request = existingUnownedPolicy ? nil : schedule.request(
             adapterConnected: input.adapterConnected,
             systemAdapterConnected: input.systemAdapterConnected,
             batteryPercentage: input.batteryPercentage,
@@ -973,9 +999,11 @@ public struct PowerUIProtectionCoordinator: Sendable {
         // Require a second independent battery sample before reporting a hold.
         let holding = holdObservedAt.map { $0.duration(to: now) >= .seconds(4) } ?? false
         let confirmed = holding || (verified && input.batteryPercentage < 80)
+        let unownedObservation: UnownedPowerUIObservation? = existingUnownedPolicy && error == nil &&
+            (1..<100).contains(input.batteryPercentage) ? (stableSystemPause ? .pausedAtLimit : .waitingForSystem) : nil
         return Decision(request: request, managed: managed && !abnormal,
                         holding: holding, policyConfirmed: confirmed,
-                        overchargeState: overchargeState, errorMessage: error)
+                        overchargeState: overchargeState, errorMessage: error, unownedObservation: unownedObservation)
     }
 }
 
@@ -1007,6 +1035,7 @@ public struct ChargeProtectionStatus: Codable, Equatable, Sendable {
     public var systemCalibration: SystemCalibrationState?
     /// Native policy acknowledgement, independent of the saved configuration and of reaching 80%.
     public var powerUIPolicyConfirmed: Bool?
+    public var unownedPowerUIObservation: UnownedPowerUIObservation?
 
     public init(
         helperVersion: String,
@@ -1024,7 +1053,8 @@ public struct ChargeProtectionStatus: Codable, Equatable, Sendable {
         lastError: String? = nil,
         systemChargeOverride: SystemChargeOverrideState? = nil,
         systemCalibration: SystemCalibrationState? = nil,
-        powerUIPolicyConfirmed: Bool? = nil
+        powerUIPolicyConfirmed: Bool? = nil,
+        unownedPowerUIObservation: UnownedPowerUIObservation? = nil
     ) {
         self.helperVersion = helperVersion
         self.timestamp = timestamp
@@ -1042,6 +1072,7 @@ public struct ChargeProtectionStatus: Codable, Equatable, Sendable {
         self.systemChargeOverride = systemChargeOverride
         self.systemCalibration = systemCalibration
         self.powerUIPolicyConfirmed = powerUIPolicyConfirmed
+        self.unownedPowerUIObservation = unownedPowerUIObservation
     }
 }
 
@@ -1162,6 +1193,7 @@ public func shouldPresentChargeLimitStatusItem(
           status.systemChargeOverride?.defersChargeControl != true else { return false }
     if status.controlMethod == .powerUIOptimized80 {
         return configuration.fixedLimit == .eighty && status.powerUIPolicyConfirmed != false &&
+            status.unownedPowerUIObservation == nil &&
             status.systemCalibration == .inactive &&
             status.systemChargeOverride == .inactive
     }
@@ -1196,6 +1228,20 @@ public func pendingPowerUIPolicyReport(
           status.powerUIPolicyConfirmed == false, status.lastError == nil,
           status.systemCalibration == .inactive, status.systemChargeOverride == .inactive else { return nil }
     return status
+}
+
+public func resolvedUnownedPowerUIObservation(
+    configuration: ChargeProtectionConfiguration,
+    status: ChargeProtectionStatus?,
+    now: Date = Date()
+) -> UnownedPowerUIObservation? {
+    guard configuration.fixedLimit == .eighty,
+          let report = pendingPowerUIPolicyReport(configuration: configuration, status: status, now: now),
+          report.adapterConnected == true, !report.holding,
+          let percentage = report.batteryPercentage, (1..<100).contains(percentage),
+          let observation = report.unownedPowerUIObservation else { return nil }
+    guard observation != .pausedAtLimit || percentage >= 80 else { return nil }
+    return observation
 }
 
 public func shouldPresentPowerUIRecoveryStatusItem(

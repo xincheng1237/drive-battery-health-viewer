@@ -229,7 +229,7 @@ case "${1:-}" in
         while :; do
             if details=$(launchctl print "${job}" 2>/dev/null) &&
                printf '%s\n' "${details}" | awk '$1 == "pid" && $2 == "=" && $3 ~ /^[1-9][0-9]*$/ { found=1 } END { exit !found }' &&
-               [ "$(plutil -extract helperVersion raw -o - "${status_path}" 2>/dev/null)" = "1.1.2.5" ]; then
+               [ "$(plutil -extract helperVersion raw -o - "${status_path}" 2>/dev/null)" = "1.1.2.15" ]; then
                 break
             fi
             [ "${attempt}" -lt 60 ] || { echo "The replacement Helper did not report readiness." >&2; exit 1; }

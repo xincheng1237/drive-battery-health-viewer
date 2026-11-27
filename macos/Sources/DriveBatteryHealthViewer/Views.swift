@@ -328,7 +328,11 @@ struct BatteryPowerNotice: View {
     let battery: BatteryInfo
 
     var body: some View {
-        if let reason = BatteryPowerNoticeReason.resolve(
+        if manager.unownedPowerUIObservation == .pausedAtLimit {
+            if !manager.isSectionExpanded {
+                Text(model.t("systemPowerUIPaused")).interfaceFont(.footnote).foregroundStyle(.secondary)
+            }
+        } else if let reason = BatteryPowerNoticeReason.resolve(
             externalConnected: battery.externalConnected, isCharging: battery.isCharging,
             batteryPercentage: battery.currentCapacityPercent,
             configuration: manager.configuration, status: manager.status
@@ -872,7 +876,7 @@ struct ChargeProtectionSection: View {
                         Button(model.t("chargeToFullOnce")) {
                             manager.beginTemporaryFullCharge()
                         }
-                        .disabled(manager.systemChargingPaused)
+                        .disabled(manager.systemChargingPaused || manager.unownedPowerUIObservation != nil)
                     }
                     Spacer()
                 }
@@ -883,6 +887,12 @@ struct ChargeProtectionSection: View {
                         limit: manager.configuration.fixedLimit.rawValue,
                         language: model.language
                     )
+                } else if let observation = manager.unownedPowerUIObservation {
+                    Label(model.t(observation == .pausedAtLimit ? "systemPowerUIPaused" : "systemPowerUIWaiting"),
+                          systemImage: "battery.75percent")
+                        .interfaceFont(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 } else if manager.isTemporaryFullChargeConfirmed {
                     Label(model.t("temporaryFullInProgress"), systemImage: "battery.100percent.bolt")
                         .interfaceFont(.footnote)

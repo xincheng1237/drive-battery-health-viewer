@@ -38,7 +38,7 @@ struct ChargeLimitAgentPopoverView: View {
                     ) {
                         model.toggleTemporaryFullCharge()
                     }
-                    .disabled(model.systemChargingPaused)
+                    .disabled(model.systemChargingPaused || model.unownedPowerUIObservation != nil)
                 }
                 Toggle(
                     AgentL10n.text("menuBar", language: model.language),
@@ -69,7 +69,7 @@ struct ChargeLimitAgentPopoverView: View {
 
     private var presentationSystemImage: String {
         switch model.presentationState {
-        case .protectionActive: return "battery.75percent"
+        case .protectionActive, .systemPausedAtLimit: return "battery.75percent"
         case .protectionUnconfirmed, .temporaryFullChargeRequested: return "clock"
         case .limitReached: return "battery.100percent"
         case .aboveLimit: return "battery.75percent"

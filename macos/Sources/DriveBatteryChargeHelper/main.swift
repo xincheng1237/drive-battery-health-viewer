@@ -11,7 +11,7 @@ import Foundation
 import IOKit
 import IOKit.ps
 
-private let helperVersion = "1.1.2.5"
+private let helperVersion = "1.1.2.15"
 private let statusHeartbeatInterval: TimeInterval = 10
 
 private enum HelperExit: Int32 {
@@ -555,6 +555,8 @@ private final class ChargeActuator {
             powerUIActuation.lock()
             defer { powerUIActuation.unlock() }
             selectedOK = restorePowerUI(preserveOwnership: preserveOwnedPowerUI)
+            // Legacy writes must not disturb an existing native charging policy.
+            guard selectedOK, readPowerUIOwnershipBaseline() == .clean else { return selectedOK }
         case .chte:
             selectedOK = SMC.write("CHTE", value: chteAllow)
         case .legacyCH0BCH0C:
@@ -581,6 +583,15 @@ private final class ChargeActuator {
     }
 
     func powerUIInput(_ battery: BatteryReading) -> PowerUIProtectionCoordinator.Input {
+        powerUIActuation.lock()
+        defer { powerUIActuation.unlock() }
+        let inspection = inspectPowerUIOwnershipFile(at: powerUIOwnershipURL)
+        let ownsPolicy: Bool
+        if case .owned(let marker) = inspection {
+            ownsPolicy = !ownershipPersistenceFailed && marker.leaseState == .activeEighty
+        } else {
+            ownsPolicy = false
+        }
         var status = DBHVPowerUIStatus()
         let readable = DBHVPowerUIReadStatus(&status)
         let gauging = readable ? DBHVReadGaugingLimitSuspension() : -1
@@ -593,7 +604,8 @@ private final class ChargeActuator {
             engaged: readable && status.engaged == 1,
             temporarilyDisabled: readable && status.temporarily_disabled == 1,
             calibrationSuspended: gauging == 1,
-            hasOwnership: hasPowerUIOwnership(),
+            hasOwnership: ownsPolicy,
+            ownershipMarkerMissing: !ownershipPersistenceFailed && inspection == .unowned,
             isHoldApplied: readable && status.checkpoint == 2 && status.engaged == 1,
             pauseSignalsKnown: readable && status.engaged >= 0 && status.current_state != 3 &&
                 (status.checkpoint != 10 || (status.enabled == 0 && status.current_state == 0)) &&
@@ -900,6 +912,7 @@ private struct StatusSnapshot: Equatable {
     let systemChargeOverride: SystemChargeOverrideState?
     let systemCalibration: SystemCalibrationState?
     let powerUIPolicyConfirmed: Bool?
+    let unownedPowerUIObservation: UnownedPowerUIObservation?
     /// Keep the adapter observation fresh even when no charge-control state
     /// changes. This status file is tiny and is overwritten atomically; a
     /// ten-second heartbeat avoids both stale UI state and high-frequency I/O.
@@ -921,6 +934,7 @@ private struct StatusSnapshot: Equatable {
         systemChargeOverride = status.systemChargeOverride
         systemCalibration = status.systemCalibration
         powerUIPolicyConfirmed = status.powerUIPolicyConfirmed
+        unownedPowerUIObservation = status.unownedPowerUIObservation
         heartbeatBucket = Int(status.timestamp.timeIntervalSince1970 / statusHeartbeatInterval)
     }
 }
@@ -1211,10 +1225,7 @@ private func deferToSystemIfNeeded(
 private func writePowerUIReport(
     configuration: ChargeProtectionConfiguration,
     battery: BatteryReading,
-    managed: Bool,
-    holding: Bool,
-    policyConfirmed: Bool? = nil,
-    error: String? = nil
+    decision: PowerUIProtectionCoordinator.Decision
 ) {
     writeStatusIfChanged(ChargeProtectionStatus(
         helperVersion: helperVersion,
@@ -1224,14 +1235,15 @@ private func writePowerUIReport(
         temporaryFullCharge: false,
         configurationUpdatedAt: configuration.updatedAt,
         configurationRevision: configuration.revision,
-        holding: holding,
+        holding: decision.holding,
         adapterConnected: battery.nativeAdapterConfirmed,
         batteryPercentage: battery.charge.percentage,
         controlMethod: .powerUIOptimized80,
-        lastError: error,
+        lastError: decision.errorMessage,
         systemChargeOverride: systemOverrideTracker.state,
         systemCalibration: systemCalibrationTracker.state,
-        powerUIPolicyConfirmed: policyConfirmed ?? managed
+        powerUIPolicyConfirmed: decision.policyConfirmed,
+        unownedPowerUIObservation: decision.unownedObservation
     ), to: arguments.statusURL, previous: &previousStatus)
 }
 
@@ -1544,9 +1556,7 @@ while true {
         var decision = powerUICoordinator.evaluate(input: input)
         if let request = decision.request {
             writePowerUIReport(
-                configuration: configuration, battery: battery,
-                managed: decision.managed, holding: decision.holding,
-                policyConfirmed: decision.policyConfirmed, error: decision.errorMessage
+                configuration: configuration, battery: battery, decision: decision
             )
             let accepted = actuator.applyPowerUIRequest(request, input: input)
             guard let freshBattery = readBattery() else {
@@ -1566,16 +1576,20 @@ while true {
         if let error = decision.errorMessage, !lastActuationFailed {
             JSONLineLogger.write("error", category: "charge", event: "powerui_recovery_failed", message: error)
             lastActuationFailed = true
-        } else if decision.policyConfirmed && lastActuationFailed {
-            JSONLineLogger.write("info", category: "charge", event: "powerui_engaged",
-                                 message: "The native 80% policy was confirmed after recovery.")
+        } else if decision.errorMessage == nil && lastActuationFailed {
+            if decision.policyConfirmed {
+                JSONLineLogger.write("info", category: "charge", event: "powerui_engaged",
+                                     message: "The native 80% policy was confirmed after recovery.")
+            }
             lastActuationFailed = false
+        }
+        if let observation = decision.unownedObservation, observation != previousStatus?.unownedPowerUIObservation {
+            JSONLineLogger.write("info", category: "charge", event: "powerui_system_policy_observed",
+                                 message: "Observed an existing PowerUI policy without a DBHV ownership marker: \(observation.rawValue).")
         }
         holdingLimit = decision.holding ? .eighty : nil
         writePowerUIReport(
-            configuration: configuration, battery: observedBattery,
-            managed: decision.managed, holding: decision.holding,
-            policyConfirmed: decision.policyConfirmed, error: decision.errorMessage
+            configuration: configuration, battery: observedBattery, decision: decision
         )
         Thread.sleep(forTimeInterval: 5)
         continue
