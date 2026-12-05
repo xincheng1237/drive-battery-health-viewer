@@ -714,7 +714,7 @@ struct CoreTests {
         let plist = try #require(try PropertyListSerialization.propertyList(from: plistData, options: [], format: nil) as? [String: Any])
         #expect(plist["CFBundleShortVersionString"] as? String == applicationVersion)
         let bundleBuild = try #require(plist["CFBundleVersion"] as? String)
-        #expect(bundleBuild == "71")
+        #expect(bundleBuild == "72")
         for script in ["build-universal.sh", "build-dmg.sh"] {
             let text = try String(contentsOf: macosRoot.appendingPathComponent("scripts/\(script)"), encoding: .utf8)
             #expect(text.contains("version=\"\(applicationVersion)\""))
@@ -1593,7 +1593,7 @@ struct CoreTests {
         ))
 
         var stale = fresh
-        stale.timestamp = now.addingTimeInterval(-21)
+        stale.timestamp = now.addingTimeInterval(-61)
         #expect(!helperReportsConnectedAdapter(
             configuration: configuration,
             status: stale,
@@ -1993,7 +1993,7 @@ struct CoreTests {
             )
         )
         var stale = freshHolding
-        stale.timestamp = now.addingTimeInterval(-21)
+        stale.timestamp = now.addingTimeInterval(-61)
         #expect(
             !shouldPresentChargeLimitStatusItem(
                 configuration: configuration,
@@ -2039,7 +2039,7 @@ struct CoreTests {
             .deletingLastPathComponent()
         let helperURL = macosRoot.appendingPathComponent("Sources/DriveBatteryChargeHelper/main.swift")
         let source = try String(contentsOf: helperURL, encoding: .utf8)
-        #expect(source.contains("private let helperVersion = \"1.1.2.15\""))
+        #expect(source.contains("private let helperVersion = \"1.1.2.16\""))
         #expect(!source.contains("st_mode & S_IFLNK"))
         #expect(source.contains("output[resultOffset] == kOK"))
         #expect(source.contains("return true"))

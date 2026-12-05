@@ -66,7 +66,7 @@ struct BatteryPowerNoticeTests {
         case .temporaryFull: configuration.temporaryFullCharge = true
         case .oldTemporaryFullStatus: status?.temporaryFullCharge = true
         case .missingStatus: status = nil
-        case .staleStatus: status?.timestamp = now.addingTimeInterval(-20)
+        case .staleStatus: status?.timestamp = now.addingTimeInterval(-60)
         case .futureStatus: status?.timestamp = now.addingTimeInterval(1)
         case .oldConfiguration: status?.configurationUpdatedAt = now.addingTimeInterval(-30)
         case .missingConfigurationDate: status?.configurationUpdatedAt = nil

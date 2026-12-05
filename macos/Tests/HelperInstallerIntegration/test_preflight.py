@@ -42,7 +42,7 @@ case "${0##*/}" in
         esac ;;
     plutil)
         case "$1" in
-            -create) printf 'new plist' > "$3" ;;
+            -create) printf 'new plist\n' > "$3" ;;
             -lint) [ "$SCENARIO" != invalid_plist ] ;;
             -extract)
                 [ "$SCENARIO" != no_readiness ] && [ -f "$6" ] && echo "$TEST_HELPER_VERSION"
@@ -54,6 +54,8 @@ case "${0##*/}" in
             'Print :CFBundleIdentifier') echo com.chengxin.drive-battery-health-viewer ;;
             'Print :ProgramArguments:2') echo "$TEST_CONFIG" ;;
             'Print :ProgramArguments:8') echo 501 ;;
+            'Add :ProcessType string '*)
+                printf '%s\n' "$2" >> "$3" ;;
         esac ;;
     launchctl)
         case "$1" in
@@ -188,7 +190,7 @@ def run(source, scenario, fixture, old_build=49):
             assert trace.read_text().splitlines() == calls
             return
         if expected_success:
-            assert helper.read_text() == NEW and plist.read_text() == "new plist" and job.exists()
+            assert helper.read_text() == NEW and plist.read_text() == "new plist\nAdd :ProcessType string Standard\n" and job.exists()
             if scenario == "topOff":
                 assert json.loads(marker.read_text())["leaseState"] == "restoredTopOff"
                 assert marker.stat().st_mode & 0o777 == 0o600

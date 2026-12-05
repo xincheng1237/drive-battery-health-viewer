@@ -11,8 +11,7 @@ import Foundation
 import IOKit
 import IOKit.ps
 
-private let helperVersion = "1.1.2.15"
-private let statusHeartbeatInterval: TimeInterval = 10
+private let helperVersion = "1.1.2.16"
 
 private enum HelperExit: Int32 {
     case success = 0
@@ -53,10 +52,11 @@ private enum JSONLineLogger {
         _ severity: String,
         category: String,
         event: String,
-        message: String
+        message: String,
+        metrics: [String: Int64]? = nil
     ) {
         guard let fileURL else { return }
-        let record: [String: Any] = [
+        var record: [String: Any] = [
             "timestamp": ISO8601DateFormatter().string(from: Date()),
             "severity": severity,
             "subsystem": "com.chengxin.drive-battery-health-viewer",
@@ -65,6 +65,7 @@ private enum JSONLineLogger {
             "message": safeMessage(message),
             "source": "CHARGE-HELPER"
         ]
+        if let metrics { record["metrics"] = metrics }
         guard let data = try? JSONSerialization.data(withJSONObject: record),
               var line = String(data: data, encoding: .utf8)?.data(using: .utf8) else { return }
         line.append(0x0A)
@@ -582,7 +583,11 @@ private final class ChargeActuator {
         return succeeded
     }
 
-    func powerUIInput(_ battery: BatteryReading) -> PowerUIProtectionCoordinator.Input {
+    func powerUIInput(
+        _ battery: BatteryReading,
+        snapshot: DBHVPowerUIStatus?,
+        gauging: Int32
+    ) -> PowerUIProtectionCoordinator.Input {
         powerUIActuation.lock()
         defer { powerUIActuation.unlock() }
         let inspection = inspectPowerUIOwnershipFile(at: powerUIOwnershipURL)
@@ -592,9 +597,8 @@ private final class ChargeActuator {
         } else {
             ownsPolicy = false
         }
-        var status = DBHVPowerUIStatus()
-        let readable = DBHVPowerUIReadStatus(&status)
-        let gauging = readable ? DBHVReadGaugingLimitSuspension() : -1
+        let status = snapshot ?? DBHVPowerUIStatus()
+        let readable = snapshot != nil
         return PowerUIProtectionCoordinator.Input(
             batteryPercentage: battery.charge.percentage,
             isCharging: battery.isCharging,
@@ -687,11 +691,18 @@ private final class ChargeActuator {
         }
     }
 
-    func systemTemporaryFullChargeObservation() -> Bool? {
+    func powerUISnapshot() -> DBHVPowerUIStatus? {
         guard method == .powerUIOptimized80 else { return nil }
         var snapshot = DBHVPowerUIStatus()
-        guard DBHVPowerUIReadStatus(&snapshot) else { return nil }
-        switch snapshot.temporarily_disabled {
+        return DBHVPowerUIReadStatus(&snapshot) ? snapshot : nil
+    }
+
+    func systemTemporaryFullChargeObservation() -> Bool? {
+        Self.observedBoolean(powerUISnapshot()?.temporarily_disabled)
+    }
+
+    static func observedBoolean(_ value: Int32?) -> Bool? {
+        switch value {
         case 1: return true
         case 0: return false
         default: return nil
@@ -700,11 +711,7 @@ private final class ChargeActuator {
 
     func systemCalibrationObservation() -> Bool? {
         guard method == .powerUIOptimized80 else { return nil }
-        switch DBHVReadGaugingLimitSuspension() {
-        case 1: return true
-        case 0: return false
-        default: return nil
-        }
+        return Self.observedBoolean(DBHVReadGaugingLimitSuspension())
     }
 
     /// Keeps an already-owned PowerUI policy alive when AppleSmartBattery
@@ -935,7 +942,7 @@ private struct StatusSnapshot: Equatable {
         systemCalibration = status.systemCalibration
         powerUIPolicyConfirmed = status.powerUIPolicyConfirmed
         unownedPowerUIObservation = status.unownedPowerUIObservation
-        heartbeatBucket = Int(status.timestamp.timeIntervalSince1970 / statusHeartbeatInterval)
+        heartbeatBucket = ChargeHelperTiming.heartbeatBucket(at: status.timestamp)
     }
 }
 
@@ -1188,7 +1195,9 @@ var temporaryFullChargeSession = TemporaryFullChargeSession()
 
 private func deferToSystemIfNeeded(
     configuration: ChargeProtectionConfiguration,
-    battery: BatteryReading? = nil
+    battery: BatteryReading? = nil,
+    snapshot: DBHVPowerUIStatus?,
+    gauging: Int32
 ) -> Bool {
     guard actuator.method == .powerUIOptimized80, configuration.fixedLimit == .eighty else {
         systemOverrideTracker = SystemChargeOverrideTracker()
@@ -1197,10 +1206,10 @@ private func deferToSystemIfNeeded(
         return false
     }
     let override = systemOverrideTracker.observe(
-        temporarilyDisabled: actuator.systemTemporaryFullChargeObservation()
+        temporarilyDisabled: ChargeActuator.observedBoolean(snapshot?.temporarily_disabled)
     )
     let calibration = systemCalibrationTracker.observe(
-        limitSuspended: actuator.systemCalibrationObservation()
+        limitSuspended: ChargeActuator.observedBoolean(gauging)
     )
     guard override?.defersChargeControl == true || calibration?.defersChargeControl == true else {
         if lastReportedSystemPause != nil {
@@ -1247,7 +1256,46 @@ private func writePowerUIReport(
     ), to: arguments.statusURL, previous: &previousStatus)
 }
 
+// A one-shot strict timer reduces timer coalescing without holding a sleep assertion.
+let pollTimer = DispatchSource.makeTimerSource(
+    flags: .strict,
+    queue: DispatchQueue(label: "com.chengxin.dbhv.charge-helper.poll")
+)
+let pollWake = DispatchSemaphore(value: 0)
+pollTimer.setEventHandler { pollWake.signal() }
+pollTimer.resume()
+
+let loopClock = ContinuousClock()
+var loopTiming = ChargeHelperTiming()
+
+private func milliseconds(_ duration: Duration) -> Int64 {
+    let parts = duration.components
+    return parts.seconds * 1_000 + parts.attoseconds / 1_000_000_000_000_000
+}
+
 while true {
+    let started = loopClock.now
+    var waitBeforeNextPoll = true
+    defer {
+        let workFinished = loopClock.now
+        if waitBeforeNextPoll {
+            pollTimer.schedule(deadline: .now() + .seconds(ChargeHelperTiming.intervalSeconds),
+                               leeway: .milliseconds(100))
+            pollWake.wait()
+        }
+        let resumed = loopClock.now
+        let work = workFinished - started
+        let sleep = resumed - workFinished
+        if loopTiming.shouldWarn(work: work, sleep: sleep, now: resumed) {
+            JSONLineLogger.write("warning", category: "charge", event: "helper_loop_delayed",
+                                 message: "The charge helper poll was delayed.",
+                                 metrics: [
+                                     "workMs": milliseconds(work),
+                                     "sleepMs": milliseconds(sleep),
+                                     "wakeIntervalMs": milliseconds(work + sleep)
+                                 ])
+        }
+    }
     if let applicationURL = arguments.applicationURL,
        applicationRemovalMonitor.shouldCleanUp(
            applicationExists: verifiedApplicationExists(at: applicationURL)
@@ -1272,7 +1320,6 @@ while true {
             lastConfigurationInvalid = true
         }
         wasEnabled = false
-        Thread.sleep(forTimeInterval: 5)
         continue
     }
     if lastConfigurationInvalid {
@@ -1299,7 +1346,6 @@ while true {
             )
         }
         wasEnabled = false
-        Thread.sleep(forTimeInterval: 5)
         continue
     }
     if !configuration.enabled {
@@ -1337,7 +1383,6 @@ while true {
         }
         lastRestorationFailed = !restored
         wasEnabled = false
-        Thread.sleep(forTimeInterval: 5)
         continue
     }
     wasEnabled = true
@@ -1357,6 +1402,7 @@ while true {
     ) {
         // Ignore a configuration that changed while sampling disconnection.
         guard secureConfiguration(at: arguments.configurationURL, ownerUID: arguments.ownerUID) == configuration else {
+            waitBeforeNextPoll = false
             continue
         }
         configuration.temporaryFullCharge = false
@@ -1368,7 +1414,6 @@ while true {
                 event: "temporary_full_disconnect_save_failed",
                 message: "Could not clear the app’s temporary full charge. The helper will retry."
             )
-            Thread.sleep(forTimeInterval: 5)
             continue
         }
         JSONLineLogger.write(
@@ -1381,8 +1426,11 @@ while true {
 
     // Both system reasons take precedence over telemetry maintenance and
     // control. Unknown reads after a confirmed pause cannot cancel it.
-    if deferToSystemIfNeeded(configuration: configuration, battery: temporaryChargeBattery) {
-        Thread.sleep(forTimeInterval: 5)
+    let usesNativePolicy = actuator.method == .powerUIOptimized80 && configuration.fixedLimit == .eighty
+    var snapshot = usesNativePolicy ? actuator.powerUISnapshot() : nil
+    var gauging = usesNativePolicy ? DBHVReadGaugingLimitSuspension() : -1
+    if deferToSystemIfNeeded(configuration: configuration, battery: temporaryChargeBattery,
+                             snapshot: snapshot, gauging: gauging) {
         continue
     }
 
@@ -1392,8 +1440,8 @@ while true {
            !configuration.temporaryFullCharge,
            actuator.hasOwnedPowerUIState {
             let maintenance = actuator.maintainPowerUIWithoutBatteryReading()
-            if deferToSystemIfNeeded(configuration: configuration) {
-                Thread.sleep(forTimeInterval: 5)
+            if deferToSystemIfNeeded(configuration: configuration, snapshot: actuator.powerUISnapshot(),
+                                     gauging: DBHVReadGaugingLimitSuspension()) {
                 continue
             }
             holdingLimit = maintenance.holding ? .eighty : nil
@@ -1425,7 +1473,6 @@ while true {
                 systemCalibration: systemCalibrationTracker.state,
                 powerUIPolicyConfirmed: false
             ), to: arguments.statusURL, previous: &previousStatus)
-            Thread.sleep(forTimeInterval: 5)
             continue
         }
 
@@ -1449,7 +1496,6 @@ while true {
             controlMethod: actuator.method,
             lastError: "Unable to read battery"
         ), to: arguments.statusURL, previous: &previousStatus)
-        Thread.sleep(forTimeInterval: 5)
         continue
     }
     if lastBatteryReadFailed {
@@ -1481,7 +1527,6 @@ while true {
                 controlMethod: actuator.method,
                 lastError: errMessage
             ), to: arguments.statusURL, previous: &previousStatus)
-            Thread.sleep(forTimeInterval: 5)
             continue
         }
 
@@ -1503,7 +1548,6 @@ while true {
                 controlMethod: actuator.method,
                 lastError: "macOS 15.8 supports only the native 80% charge limit"
             ), to: arguments.statusURL, previous: &previousStatus)
-            Thread.sleep(forTimeInterval: 5)
             continue
         }
 
@@ -1531,6 +1575,13 @@ while true {
                     event: "temporary_full_completed",
                     message: "The temporary full charge completed. The saved 80% policy will be reapplied when eligible."
                 )
+                // Restoring normal charging can change PowerUI within this poll.
+                snapshot = actuator.powerUISnapshot()
+                gauging = DBHVReadGaugingLimitSuspension()
+                if deferToSystemIfNeeded(configuration: configuration, battery: battery,
+                                         snapshot: snapshot, gauging: gauging) {
+                    continue
+                }
             } else {
                 writeStatusIfChanged(ChargeProtectionStatus(
                     helperVersion: helperVersion,
@@ -1546,13 +1597,12 @@ while true {
                     controlMethod: actuator.method,
                     lastError: restored ? nil : "Unable to restore charging for the temporary full charge"
                 ), to: arguments.statusURL, previous: &previousStatus)
-                Thread.sleep(forTimeInterval: 5)
                 continue
             }
         }
 
         var observedBattery = battery
-        let input = actuator.powerUIInput(battery)
+        let input = actuator.powerUIInput(battery, snapshot: snapshot, gauging: gauging)
         var decision = powerUICoordinator.evaluate(input: input)
         if let request = decision.request {
             writePowerUIReport(
@@ -1561,15 +1611,16 @@ while true {
             let accepted = actuator.applyPowerUIRequest(request, input: input)
             guard let freshBattery = readBattery() else {
                 powerUICoordinator.record(request, accepted: false, observed: input)
-                Thread.sleep(forTimeInterval: 5)
                 continue
             }
-            if deferToSystemIfNeeded(configuration: configuration, battery: freshBattery) {
-                Thread.sleep(forTimeInterval: 5)
+            let freshSnapshot = actuator.powerUISnapshot()
+            let freshGauging = DBHVReadGaugingLimitSuspension()
+            if deferToSystemIfNeeded(configuration: configuration, battery: freshBattery,
+                                     snapshot: freshSnapshot, gauging: freshGauging) {
                 continue
             }
             observedBattery = freshBattery
-            let freshInput = actuator.powerUIInput(freshBattery)
+            let freshInput = actuator.powerUIInput(freshBattery, snapshot: freshSnapshot, gauging: freshGauging)
             powerUICoordinator.record(request, accepted: accepted, observed: freshInput)
             decision = powerUICoordinator.evaluate(input: freshInput)
         }
@@ -1591,7 +1642,6 @@ while true {
         writePowerUIReport(
             configuration: configuration, battery: observedBattery, decision: decision
         )
-        Thread.sleep(forTimeInterval: 5)
         continue
     }
 
@@ -1659,5 +1709,4 @@ while true {
         controlMethod: actuator.method,
         lastError: actuationSucceeded ? nil : "SMC write verification failed"
     ), to: arguments.statusURL, previous: &previousStatus)
-    Thread.sleep(forTimeInterval: 5)
 }

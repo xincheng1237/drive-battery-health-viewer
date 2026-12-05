@@ -116,7 +116,7 @@ struct UnownedPowerUIObservationTests {
         report.lastError = "Actual helper error"
         #expect(observation() == nil && menuState() == .attentionRequired)
         report.lastError = nil
-        report.timestamp = now.addingTimeInterval(-21)
+        report.timestamp = now.addingTimeInterval(-61)
         #expect(observation() == nil && menuState() == .protectionUnconfirmed)
         report.timestamp = now
         config.renewRevision(now: now)

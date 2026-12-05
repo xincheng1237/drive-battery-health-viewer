@@ -1008,7 +1008,7 @@ public struct PowerUIProtectionCoordinator: Sendable {
 }
 
 public struct ChargeProtectionStatus: Codable, Equatable, Sendable {
-    public static let freshnessWindow: TimeInterval = 20
+    public static let freshnessWindow: TimeInterval = 60
 
     /// Age zero is valid. The upper limit is exclusive and future reports
     /// provide no evidence of current state.

@@ -77,7 +77,7 @@ struct SystemCalibrationTests {
     @Test func staleOrMismatchedReportsCannotBecomeCalibration() {
         let now = Date()
         var (configuration, status) = fixture(now: now)
-        status.timestamp = now.addingTimeInterval(-21)
+        status.timestamp = now.addingTimeInterval(-61)
         #expect(!shouldPresentCalibrationStatusItem(configuration: configuration, status: status, now: now))
         status.timestamp = now.addingTimeInterval(2)
         #expect(resolvedSystemCalibration(configuration: configuration, status: status, now: now) == nil)

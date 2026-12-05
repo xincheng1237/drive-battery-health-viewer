@@ -176,7 +176,7 @@ bool DBHVPowerUIOpen(void) {
 bool DBHVPowerUIReadStatus(DBHVPowerUIStatus *status) {
     DBHV_LOCK();
     @autoreleasepool {
-        bool ok = DBHVPowerUIOpen() && DBHVReadStatus(status);
+        bool ok = (DBHVPowerUIClient || DBHVPowerUIOpen()) && DBHVReadStatus(status);
         DBHV_UNLOCK();
         return ok;
     }

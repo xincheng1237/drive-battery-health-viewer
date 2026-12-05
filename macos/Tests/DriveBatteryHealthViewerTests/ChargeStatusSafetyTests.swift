@@ -51,13 +51,13 @@ struct ChargeStatusSafetyTests {
         #expect(model.history.first?.snapshot.batteries.first?.externalConnected == true)
     }
 
-    @Test(arguments: [0.001, 0, -19.999, -20, -20.001, -3600] as [TimeInterval])
+    @Test(arguments: [0.001, 0, -43, -59, -59.999, -60, -61, -3600] as [TimeInterval])
     func statusAgeBoundaries(_ offset: TimeInterval) {
         let now = Date(timeIntervalSince1970: 2_000_000_000)
         let config = ChargeProtectionConfiguration(enabled: true, fixedLimit: .eighty, updatedAt: now)
         var status = sampleChargeStatus(at: now.addingTimeInterval(offset))
         status.configurationUpdatedAt = now
-        let expected = offset <= 0 && offset > -20
+        let expected = offset <= 0 && offset > -60
         #expect(shouldPresentChargeLimitStatusItem(configuration: config, status: status, now: now) == expected)
         #expect(helperReportsConnectedAdapter(configuration: config, status: status, now: now) == expected)
         status.controlMethod = .powerUIOptimized80
@@ -74,7 +74,7 @@ struct ChargeStatusSafetyTests {
         defer { fixture.cleanUp() }
         let manager = fixture.manager()
         let now = Date(timeIntervalSince1970: floor(Date().timeIntervalSince1970))
-        var stale = sampleChargeStatus(at: now.addingTimeInterval(-20))
+        var stale = sampleChargeStatus(at: now.addingTimeInterval(-60))
         stale.configurationUpdatedAt = now.addingTimeInterval(-30)
         stale.temporaryFullCharge = true
         stale.lastError = "Synthetic stale error"
@@ -99,7 +99,7 @@ struct ChargeStatusSafetyTests {
         #expect(manager.status?.timestamp == now)
         #expect(!manager.showsHelperStatusUnconfirmed)
         // The same on-disk report must stop counting when the window expires.
-        manager.reloadStatus(now: now.addingTimeInterval(20))
+        manager.reloadStatus(now: now.addingTimeInterval(60))
         #expect(manager.showsHelperStatusUnconfirmed)
 
         try Data("broken".utf8).write(to: fixture.statusURL)
@@ -212,9 +212,9 @@ struct ChargeStatusSafetyTests {
         try fixture.write(report)
         manager.reloadStatus(now: now.addingTimeInterval(1))
         #expect(manager.status?.timestamp == report.timestamp)
-        manager.reloadStatus(now: now.addingTimeInterval(20))
+        manager.reloadStatus(now: now.addingTimeInterval(60))
         #expect(manager.status != nil)
-        manager.reloadStatus(now: now.addingTimeInterval(21))
+        manager.reloadStatus(now: now.addingTimeInterval(61))
         #expect(manager.status == nil)
     }
 
@@ -232,23 +232,31 @@ struct ChargeStatusSafetyTests {
         #expect(agent.shouldShowStatusItem)
         #expect(agent.status?.timestamp == now)
 
-        agent.reload(now: now.addingTimeInterval(20))
+        for age: TimeInterval in [43, 59] {
+            agent.reload(now: now.addingTimeInterval(age))
+            #expect(agent.shouldShowStatusItem)
+            #expect(agent.status?.timestamp == now)
+        }
+        agent.reload(now: now.addingTimeInterval(61))
         #expect(agent.status == nil)
         #expect(!agent.shouldShowStatusItem)
         #expect(agent.presentationState == .protectionUnconfirmed)
         #expect(agent.statusItemLabel == AgentL10n.text("unconfirmed", language: agent.language))
         #expect(ChargeLimitAgentPresentationState.resolve(
             configuration: agent.configuration, status: sampleChargeStatus(at: now),
-            now: now.addingTimeInterval(20)
+            now: now.addingTimeInterval(60)
         ) == .protectionUnconfirmed)
 
-        current.timestamp = now.addingTimeInterval(20)
+        current.timestamp = now.addingTimeInterval(61)
         try fixture.write(current)
-        agent.reload(now: now.addingTimeInterval(20))
-        #expect(agent.status?.timestamp == now.addingTimeInterval(20))
+        agent.reload(now: now.addingTimeInterval(61))
+        #expect(agent.status?.timestamp == now.addingTimeInterval(61))
+        #expect(shouldPresentChargeLimitStatusItem(
+            configuration: agent.configuration, status: agent.status, now: now.addingTimeInterval(61)
+        ))
         #expect(ChargeLimitAgentPresentationState.resolve(
             configuration: agent.configuration, status: agent.status,
-            now: now.addingTimeInterval(20)
+            now: now.addingTimeInterval(61)
         ) == .aboveLimit)
     }
 

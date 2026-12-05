@@ -80,7 +80,7 @@ struct SystemChargeOverrideTests {
     @Test func staleFutureAndMismatchedReportsCannotClaimSystemOverride() {
         let now = Date()
         let (configuration, fresh) = fixture(now: now)
-        for timestamp in [now.addingTimeInterval(-20), now.addingTimeInterval(2)] {
+        for timestamp in [now.addingTimeInterval(-60), now.addingTimeInterval(2)] {
             var status = fresh
             status.timestamp = timestamp
             #expect(resolvedSystemChargeOverride(configuration: configuration, status: status, now: now) == nil)
