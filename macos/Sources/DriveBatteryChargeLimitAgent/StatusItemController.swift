@@ -103,9 +103,9 @@ final class ChargeLimitAgentStatusItemController: NSObject, NSPopoverDelegate {
         if model.shouldShowStatusItem {
             refreshContent()
             scheduleRevealAfterDelayIfNeeded()
-        } else if popover.isShown, model.shouldDismissPopoverForTemporaryFullCharge {
+        } else if popover.isShown {
             popover.performClose(nil)
-        } else if !popover.isShown {
+        } else {
             beginFadeOut()
         }
     }
@@ -159,7 +159,7 @@ final class ChargeLimitAgentStatusItemController: NSObject, NSPopoverDelegate {
         if popover.isShown {
             popover.performClose(sender)
         } else {
-            guard !model.shouldDismissPopoverForTemporaryFullCharge else { return }
+            guard model.shouldShowStatusItem else { return }
             transitionTask?.cancel()
             transitionTask = nil
             visibilityTransition = nil
@@ -489,13 +489,16 @@ final class ChargeLimitAgentStatusItemController: NSObject, NSPopoverDelegate {
         switch state {
         case .systemCalibration, .systemCalibrationAwaitingConfirmation:
             return calibratingImage()
-        case .protectionUnconfirmed, .temporaryFullChargeRequested:
+        case .systemTemporaryFullCharge, .systemFullChargeAwaitingConfirmation:
+            return NSImage(systemSymbolName: "battery.100percent.bolt", accessibilityDescription: nil)
+        case .protectionUnconfirmed, .temporaryFullChargeRequested, .temporaryFullCharge:
             return nil
         case .systemPausedAtLimit:
             return NSImage(systemSymbolName: "battery.75percent", accessibilityDescription: nil)
         case .attentionRequired:
             return NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
-        default: return reachedLimitImage()
+        case .protectionActive, .limitReached, .aboveLimit:
+            return reachedLimitImage()
         }
     }
 

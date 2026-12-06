@@ -1,3 +1,4 @@
+import AppKit
 import ChargeProtectionCore
 import Combine
 import Foundation
@@ -8,6 +9,131 @@ import Testing
 @Suite("Charge status evidence")
 @MainActor
 struct ChargeStatusSafetyTests {
+    enum ConnectedState: CaseIterable {
+        case systemFull, systemFullPending, calibrating, calibrationPending, failure
+        case systemPause, limitReached, aboveLimit
+    }
+
+    @Test(arguments: ConnectedState.allCases)
+    func menuItemFollowsPowerWhileOverviewKeepsSystemPolicy(_ scenario: ConnectedState) throws {
+        let fixture = try ChargeStatusFixture()
+        defer { fixture.cleanUp() }
+        let manager = fixture.manager()
+        let agent = ChargeLimitAgentModel(configurationDirectory: fixture.directory, statusURL: fixture.statusURL,
+                                          operatingSystemVersion: .init(majorVersion: 15, minorVersion: 7, patchVersion: 0))
+        let now = Date()
+        var report = sampleChargeStatus(at: now)
+        report.configurationUpdatedAt = manager.configuration.updatedAt
+        report.configurationRevision = manager.configuration.revision
+        report.controlMethod = .powerUIOptimized80
+        report.systemChargeOverride = .inactive
+        report.systemCalibration = .inactive
+        report.powerUIPolicyConfirmed = true
+        let expected: ChargeLimitAgentPresentationState
+        switch scenario {
+        case .systemFull:
+            report.systemChargeOverride = .chargingToFull
+            expected = .systemTemporaryFullCharge
+        case .systemFullPending:
+            report.systemChargeOverride = .awaitingConfirmation
+            expected = .systemFullChargeAwaitingConfirmation
+        case .calibrating:
+            report.systemCalibration = .calibrating
+            expected = .systemCalibration
+        case .calibrationPending:
+            report.systemCalibration = .awaitingConfirmation
+            expected = .systemCalibrationAwaitingConfirmation
+        case .failure:
+            report.lastError = "Synthetic charger fault"
+            expected = .attentionRequired
+        case .systemPause:
+            report.powerUIPolicyConfirmed = false
+            report.holding = false
+            report.unownedPowerUIObservation = .pausedAtLimit
+            report.batteryPercentage = 80
+            expected = .systemPausedAtLimit
+        case .limitReached:
+            report.batteryPercentage = 80
+            expected = .limitReached
+        case .aboveLimit:
+            expected = .aboveLimit
+        }
+
+        for connected: Bool? in [true, false, nil, true] {
+            report.adapterConnected = connected
+            try fixture.write(report)
+            agent.reload(now: now)
+            manager.reloadStatus(now: now)
+            #expect(agent.shouldShowStatusItem == (connected == true))
+            if connected == true {
+                #expect(agent.presentationState == expected)
+            }
+            #expect(manager.systemChargeOverrideState == report.systemChargeOverride)
+            #expect(manager.systemCalibrationState == report.systemCalibration)
+            #expect(manager.systemChargingPaused == (
+                report.systemChargeOverride?.defersChargeControl == true ||
+                report.systemCalibration?.defersChargeControl == true
+            ))
+            #expect(manager.currentHelperError == report.lastError)
+        }
+    }
+
+    @Test func everyAgentStateHasTheExpectedTemplateGlyph() throws {
+        typealias State = ChargeLimitAgentPresentationState
+        let visible: [State] = [
+            .systemTemporaryFullCharge, .systemFullChargeAwaitingConfirmation,
+            .systemCalibration, .systemCalibrationAwaitingConfirmation,
+            .systemPausedAtLimit, .attentionRequired, .protectionActive, .limitReached, .aboveLimit
+        ]
+        for state in visible {
+            let image = try #require(ChargeLimitAgentStatusItemController.statusItemImage(for: state))
+            #expect(image.isTemplate)
+        }
+        let hidden: [State] = [.protectionUnconfirmed, .temporaryFullChargeRequested, .temporaryFullCharge]
+        for state in hidden {
+            #expect(ChargeLimitAgentStatusItemController.statusItemImage(for: state) == nil)
+        }
+        let reached = try #require(ChargeLimitAgentStatusItemController.statusItemImage(for: .limitReached)?.tiffRepresentation)
+        for state: State in [.systemTemporaryFullCharge, .systemFullChargeAwaitingConfirmation] {
+            let fullCharge = try #require(ChargeLimitAgentStatusItemController.statusItemImage(for: state)?.tiffRepresentation)
+            #expect(fullCharge != reached)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func appFullChargeFinishesBeforeSystemControlIsDeferred(_ calibration: Bool) throws {
+        var configuration = ChargeProtectionConfiguration(enabled: true, fixedLimit: .eighty, temporaryFullCharge: true)
+        let initialRevision = configuration.revision
+        var session = TemporaryFullChargeSession()
+        let battery = ChargeBatteryReading(percentage: calibration ? 99 : 100,
+                                           fullyCharged: calibration, adapterConnected: true)
+        let ending = session.endReason(configuration: configuration, battery: battery,
+                                       systemAdapterConnected: true, usingBatteryPower: false,
+                                       completesBeforeSystemDeferral: true)
+        #expect(ending == .completed)
+        configuration.endTemporaryFullCharge()
+        #expect(!configuration.temporaryFullCharge)
+        #expect(configuration.enabled && configuration.fixedLimit == .eighty)
+        #expect(configuration.revision != initialRevision)
+
+        var overrideTracker = SystemChargeOverrideTracker()
+        var calibrationTracker = SystemCalibrationTracker()
+        let systemOverride = overrideTracker.observe(temporarilyDisabled: !calibration)
+        let systemCalibration = calibrationTracker.observe(limitSuspended: calibration)
+        #expect(systemOverride?.defersChargeControl == true || systemCalibration?.defersChargeControl == true)
+
+        let macOS = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let helper = try String(contentsOf: macOS.appendingPathComponent("Sources/DriveBatteryChargeHelper/main.swift"),
+                                encoding: .utf8)
+        let plan = try #require(helper.range(of: "let endedTemporaryCharge = temporaryFullChargeSession.endReason"))
+        let save = try #require(helper.range(of: "guard writeConfiguration(configuration", range: plan.upperBound..<helper.endIndex))
+        let deferControl = try #require(helper.range(of: "if deferToSystemIfNeeded(configuration:", range: plan.upperBound..<helper.endIndex))
+        #expect(save.upperBound < deferControl.lowerBound)
+        #expect(helper[plan.upperBound..<deferControl.lowerBound].contains("configuration.endTemporaryFullCharge()"))
+        #expect(!helper[plan.upperBound..<deferControl.lowerBound].contains("actuator.allowCharging"))
+    }
+
     @Test(arguments: [false, nil] as [Bool?])
     func refreshHistoryAndExportKeepSystemPowerReading(_ connected: Bool?) async throws {
         let fixture = try ChargeStatusFixture()

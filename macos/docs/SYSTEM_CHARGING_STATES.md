@@ -46,4 +46,6 @@ A read-only probe on the release machine can verify the production reader's inac
 
 ## Overview charging explanation
 
-`BatteryPowerNoticeReason` selects the explanation from live battery information and a current Helper status. Active-limit wording requires both readings at the limit, a successful hold, the same applied configuration, an available controller, and a status age below 20 seconds. Native PowerUI additionally requires explicit inactive calibration and temporary-full-charge observations. Other plugged-in, non-charging states retain the ordinary system-status wording.
+`BatteryPowerNoticeReason` selects the explanation from live battery information and a current Helper status. Active-limit wording requires both readings at the limit, a successful hold, the same applied configuration, an available controller, and a status age below 60 seconds. Native PowerUI additionally requires explicit inactive calibration and temporary-full-charge observations. Other plugged-in, non-charging states retain the ordinary system-status wording.
+
+The menu-bar item requires a fresh report for the current configuration that confirms external power. With power disconnected or unknown, the menu-bar popover closes and its item fades out. The overview continues to report any verified macOS full-charge or calibration policy, including while on battery, and disables the app's temporary full-charge action during that policy. Disconnecting does not clear the macOS policy.

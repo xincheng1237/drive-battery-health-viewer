@@ -12,11 +12,11 @@ public struct ChargeHelperTiming {
     public init() {}
 
     public mutating func shouldWarn(
-        work: Duration,
-        sleep: Duration,
+        uptimeWork: Duration,
+        uptimeSleep: Duration,
         now: ContinuousClock.Instant
     ) -> Bool {
-        guard work >= .seconds(8) || work + sleep >= .seconds(12) else { return false }
+        guard uptimeWork >= .seconds(8) || uptimeWork + uptimeSleep >= .seconds(12) else { return false }
         if let lastWarning, now - lastWarning < .seconds(60) { return false }
         lastWarning = now
         return true

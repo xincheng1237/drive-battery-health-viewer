@@ -102,18 +102,18 @@ struct PowerUIRecoveryTests {
         }
 
         #expect(!hasCurrentChargeProtectionReport(configuration: config, status: report, now: now))
-        #expect(!shouldPresentPowerUIRecoveryStatusItem(configuration: config, status: report, now: now))
+        #expect(!ChargeLimitAgentPresentationState.shouldShowStatusItem(configuration: config, status: report, now: now))
         #expect(pendingPowerUIPolicyReport(configuration: config, status: report, now: now) != nil)
         #expect(agentState() == .protectionUnconfirmed)
         #expect(reason() == .ordinary)
         report.lastError = "Native PowerUI 80% engagement failed"
         #expect(currentChargeProtectionError(configuration: config, status: report, now: now) == report.lastError)
-        #expect(shouldPresentPowerUIRecoveryStatusItem(configuration: config, status: report, now: now))
+        #expect(ChargeLimitAgentPresentationState.shouldShowStatusItem(configuration: config, status: report, now: now))
         #expect(agentState() == .attentionRequired)
         #expect(reason() == .ordinary)
         report.lastError = nil
         report.powerUIPolicyConfirmed = true
-        #expect(!shouldPresentPowerUIRecoveryStatusItem(configuration: config, status: report, now: now))
+        #expect(!ChargeLimitAgentPresentationState.shouldShowStatusItem(configuration: config, status: report, now: now))
         #expect(agentState() == .protectionActive)
         #expect(reason() == .ordinary)
         report.holding = true
@@ -127,11 +127,11 @@ struct PowerUIRecoveryTests {
         #expect(agentState() == .protectionUnconfirmed)
         #expect(reason() == .ordinary)
         report.systemCalibration = .calibrating
-        #expect(!shouldPresentPowerUIRecoveryStatusItem(configuration: config, status: report, now: now))
+        #expect(ChargeLimitAgentPresentationState.shouldShowStatusItem(configuration: config, status: report, now: now))
         #expect(agentState() == .systemCalibration)
         report.systemCalibration = .inactive
         report.systemChargeOverride = .chargingToFull
-        #expect(!shouldPresentPowerUIRecoveryStatusItem(configuration: config, status: report, now: now))
+        #expect(ChargeLimitAgentPresentationState.shouldShowStatusItem(configuration: config, status: report, now: now))
         #expect(agentState() == .systemTemporaryFullCharge)
     }
 

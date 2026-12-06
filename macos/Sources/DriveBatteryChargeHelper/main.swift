@@ -11,7 +11,7 @@ import Foundation
 import IOKit
 import IOKit.ps
 
-private let helperVersion = "1.1.2.16"
+private let helperVersion = "1.1.2.17"
 
 private enum HelperExit: Int32 {
     case success = 0
@@ -1275,9 +1275,11 @@ private func milliseconds(_ duration: Duration) -> Int64 {
 
 while true {
     let started = loopClock.now
+    let uptimeStarted = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
     var waitBeforeNextPoll = true
     defer {
         let workFinished = loopClock.now
+        let uptimeWorkFinished = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         if waitBeforeNextPoll {
             pollTimer.schedule(deadline: .now() + .seconds(ChargeHelperTiming.intervalSeconds),
                                leeway: .milliseconds(100))
@@ -1286,13 +1288,18 @@ while true {
         let resumed = loopClock.now
         let work = workFinished - started
         let sleep = resumed - workFinished
-        if loopTiming.shouldWarn(work: work, sleep: sleep, now: resumed) {
+        let uptimeResumed = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+        let uptimeWork = Duration.nanoseconds(uptimeWorkFinished - uptimeStarted)
+        let uptimeSleep = Duration.nanoseconds(uptimeResumed - uptimeWorkFinished)
+        if loopTiming.shouldWarn(uptimeWork: uptimeWork, uptimeSleep: uptimeSleep, now: resumed) {
             JSONLineLogger.write("warning", category: "charge", event: "helper_loop_delayed",
                                  message: "The charge helper poll was delayed.",
                                  metrics: [
-                                     "workMs": milliseconds(work),
-                                     "sleepMs": milliseconds(sleep),
-                                     "wakeIntervalMs": milliseconds(work + sleep)
+                                     "uptimeWorkMs": milliseconds(uptimeWork),
+                                     "uptimeSleepMs": milliseconds(uptimeSleep),
+                                     "continuousWorkMs": milliseconds(work),
+                                     "continuousSleepMs": milliseconds(sleep),
+                                     "suspendedMs": milliseconds(max(.zero, work + sleep - uptimeWork - uptimeSleep))
                                  ])
         }
     }
@@ -1394,39 +1401,47 @@ while true {
     case kIOPSACPowerValue: usingBatteryPower = false
     default: usingBatteryPower = nil
     }
-    if temporaryFullChargeSession.shouldEnd(
+    let usesNativePolicy = actuator.method == .powerUIOptimized80 && configuration.fixedLimit == .eighty
+    let endedTemporaryCharge = temporaryFullChargeSession.endReason(
         configuration: configuration,
-        adapterConnected: temporaryChargeBattery?.charge.adapterConnected,
+        battery: temporaryChargeBattery?.charge,
         systemAdapterConnected: temporaryChargeBattery?.systemAdapterConnected,
-        usingBatteryPower: usingBatteryPower
-    ) {
-        // Ignore a configuration that changed while sampling disconnection.
+        usingBatteryPower: usingBatteryPower,
+        completesBeforeSystemDeferral: usesNativePolicy
+    )
+    if let endedTemporaryCharge {
+        // Ignore a setting changed while sampling. Only the app's flag is
+        // saved here; system pauses are checked before any PowerUI actuation.
         guard secureConfiguration(at: arguments.configurationURL, ownerUID: arguments.ownerUID) == configuration else {
             waitBeforeNextPoll = false
             continue
         }
-        configuration.temporaryFullCharge = false
-        configuration.renewRevision()
+        configuration.endTemporaryFullCharge()
         guard writeConfiguration(configuration, to: arguments.configurationURL, ownerUID: arguments.ownerUID) else {
             JSONLineLogger.write(
                 "error",
                 category: "charge",
-                event: "temporary_full_disconnect_save_failed",
+                event: endedTemporaryCharge == .completed ? "configuration_update_failed" : "temporary_full_disconnect_save_failed",
                 message: "Could not clear the app’s temporary full charge. The helper will retry."
             )
             continue
         }
-        JSONLineLogger.write(
-            "info",
-            category: "charge",
-            event: "temporary_full_disconnected",
-            message: "The app’s temporary full charge ended after disconnection. The saved charge limit will apply on reconnect."
-        )
+        temporaryFullChargeSession = TemporaryFullChargeSession()
+        if endedTemporaryCharge == .completed {
+            JSONLineLogger.write(
+                "info", category: "charge", event: "temporary_full_completed",
+                message: "The temporary full charge completed. The saved 80% policy will be reapplied when eligible."
+            )
+        } else {
+            JSONLineLogger.write(
+                "info", category: "charge", event: "temporary_full_disconnected",
+                message: "The app’s temporary full charge ended after disconnection. The saved charge limit will apply on reconnect."
+            )
+        }
     }
 
     // Both system reasons take precedence over telemetry maintenance and
     // control. Unknown reads after a confirmed pause cannot cancel it.
-    let usesNativePolicy = actuator.method == .powerUIOptimized80 && configuration.fixedLimit == .eighty
     var snapshot = usesNativePolicy ? actuator.powerUISnapshot() : nil
     var gauging = usesNativePolicy ? DBHVReadGaugingLimitSuspension() : -1
     if deferToSystemIfNeeded(configuration: configuration, battery: temporaryChargeBattery,
@@ -1551,54 +1566,35 @@ while true {
             continue
         }
 
-        if configuration.temporaryFullCharge {
+        if endedTemporaryCharge == .completed {
+            powerUICoordinator.reset()
+            _ = actuator.allowCharging()
+            holdingLimit = nil
+            snapshot = actuator.powerUISnapshot()
+            gauging = DBHVReadGaugingLimitSuspension()
+            if deferToSystemIfNeeded(configuration: configuration, battery: battery,
+                                     snapshot: snapshot, gauging: gauging) {
+                continue
+            }
+        } else if configuration.temporaryFullCharge {
             powerUICoordinator.reset()
             let restored = actuator.allowCharging()
             holdingLimit = nil
-            if battery.charge.fullyCharged || battery.charge.percentage >= 100 {
-                configuration.temporaryFullCharge = false
-                configuration.renewRevision()
-                guard writeConfiguration(
-                    configuration,
-                    to: arguments.configurationURL,
-                    ownerUID: arguments.ownerUID
-                ) else {
-                    restoreAndExit(
-                        .unsafeConfiguration,
-                        event: "configuration_update_failed",
-                        message: "The completed temporary override could not be saved; charging was restored."
-                    )
-                }
-                JSONLineLogger.write(
-                    "info",
-                    category: "charge",
-                    event: "temporary_full_completed",
-                    message: "The temporary full charge completed. The saved 80% policy will be reapplied when eligible."
-                )
-                // Restoring normal charging can change PowerUI within this poll.
-                snapshot = actuator.powerUISnapshot()
-                gauging = DBHVReadGaugingLimitSuspension()
-                if deferToSystemIfNeeded(configuration: configuration, battery: battery,
-                                         snapshot: snapshot, gauging: gauging) {
-                    continue
-                }
-            } else {
-                writeStatusIfChanged(ChargeProtectionStatus(
-                    helperVersion: helperVersion,
-                    installed: true,
-                    enabled: true,
-                    fixedLimit: .eighty,
-                    temporaryFullCharge: true,
-                    configurationUpdatedAt: configuration.updatedAt,
-                    configurationRevision: configuration.revision,
-                    holding: false,
-                    adapterConnected: battery.nativeAdapterConfirmed,
-                    batteryPercentage: battery.charge.percentage,
-                    controlMethod: actuator.method,
-                    lastError: restored ? nil : "Unable to restore charging for the temporary full charge"
-                ), to: arguments.statusURL, previous: &previousStatus)
-                continue
-            }
+            writeStatusIfChanged(ChargeProtectionStatus(
+                helperVersion: helperVersion,
+                installed: true,
+                enabled: true,
+                fixedLimit: .eighty,
+                temporaryFullCharge: true,
+                configurationUpdatedAt: configuration.updatedAt,
+                configurationRevision: configuration.revision,
+                holding: false,
+                adapterConnected: battery.nativeAdapterConfirmed,
+                batteryPercentage: battery.charge.percentage,
+                controlMethod: actuator.method,
+                lastError: restored ? nil : "Unable to restore charging for the temporary full charge"
+            ), to: arguments.statusURL, previous: &previousStatus)
+            continue
         }
 
         var observedBattery = battery

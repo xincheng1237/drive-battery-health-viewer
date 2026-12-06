@@ -1008,44 +1008,6 @@ private struct ChargeHelperUninstallButton: View {
     }
 }
 
-struct ChargeLimitStatusPopoverView: View {
-    @Environment(\.displaySize) private var displaySize
-    @EnvironmentObject private var model: AppModel
-    @ObservedObject var manager: ChargeProtectionManager
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14 * displaySize.scale) {
-            Label(
-                L10n.format(
-                    resolvedChargeLimitHoldPosition(configuration: manager.configuration, status: manager.status) == .aboveLimit
-                        ? "chargeAboveLimit" : "chargeLimitReached",
-                    model.language, manager.configuration.fixedLimit.rawValue
-                ),
-                systemImage: "battery.100percent"
-            )
-            .interfaceFont(.headline)
-            if manager.configuration.fixedLimit != .oneHundred {
-                if manager.configuration.temporaryFullCharge {
-                    Button(model.t("cancelFullCharge"), role: .cancel) {
-                        manager.cancelTemporaryFullCharge()
-                    }
-                } else {
-                    Button(model.t("chargeToFullOnce")) {
-                        manager.beginTemporaryFullCharge()
-                    }
-                }
-            }
-            Divider()
-            Text(model.t("adjustFixedLimit"))
-                .interfaceFont(.caption)
-                .foregroundStyle(.secondary)
-            ChargeLimitPicker(manager: manager)
-        }
-        .interfacePadding(16)
-        .frame(width: 330)
-    }
-}
-
 private struct DiagnosticExportView: View {
     @Environment(\.displaySize) private var displaySize
     @EnvironmentObject private var model: AppModel

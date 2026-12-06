@@ -67,7 +67,7 @@ struct SystemCalibrationTests {
         var (configuration, status) = fixture()
         status.systemCalibration = .awaitingConfirmation
         status.adapterConnected = false
-        #expect(shouldPresentCalibrationStatusItem(configuration: configuration, status: status))
+        #expect(!shouldPresentCalibrationStatusItem(configuration: configuration, status: status))
         #expect(ChargeLimitAgentPresentationState.resolve(configuration: configuration, status: status) == .systemCalibrationAwaitingConfirmation)
         #expect(configuration.fixedLimit == .eighty)
         configuration.showMenuBarStatus = false

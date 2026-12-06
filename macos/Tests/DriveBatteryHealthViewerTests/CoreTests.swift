@@ -714,7 +714,7 @@ struct CoreTests {
         let plist = try #require(try PropertyListSerialization.propertyList(from: plistData, options: [], format: nil) as? [String: Any])
         #expect(plist["CFBundleShortVersionString"] as? String == applicationVersion)
         let bundleBuild = try #require(plist["CFBundleVersion"] as? String)
-        #expect(bundleBuild == "72")
+        #expect(bundleBuild == "73")
         for script in ["build-universal.sh", "build-dmg.sh"] {
             let text = try String(contentsOf: macosRoot.appendingPathComponent("scripts/\(script)"), encoding: .utf8)
             #expect(text.contains("version=\"\(applicationVersion)\""))
@@ -1872,7 +1872,7 @@ struct CoreTests {
         for state in [
             ChargeLimitAgentPresentationState.protectionActive,
             .limitReached,
-            .temporaryFullCharge
+            .aboveLimit
         ] {
             let stateImage = ChargeLimitAgentStatusItemController.statusItemImage(for: state)
             #expect(stateImage != nil)
@@ -2039,7 +2039,7 @@ struct CoreTests {
             .deletingLastPathComponent()
         let helperURL = macosRoot.appendingPathComponent("Sources/DriveBatteryChargeHelper/main.swift")
         let source = try String(contentsOf: helperURL, encoding: .utf8)
-        #expect(source.contains("private let helperVersion = \"1.1.2.16\""))
+        #expect(source.contains("private let helperVersion = \"1.1.2.17\""))
         #expect(!source.contains("st_mode & S_IFLNK"))
         #expect(source.contains("output[resultOffset] == kOK"))
         #expect(source.contains("return true"))

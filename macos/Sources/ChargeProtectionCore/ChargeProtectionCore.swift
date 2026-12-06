@@ -96,6 +96,11 @@ public struct ChargeProtectionConfiguration: Codable, Equatable, Sendable {
         self.revision = revision
     }
 
+    public mutating func endTemporaryFullCharge(now: Date = Date()) {
+        temporaryFullCharge = false
+        renewRevision(now: now)
+    }
+
     public mutating func renewRevision(now: Date = Date()) {
         updatedAt = now
         revision = UUID()
@@ -214,6 +219,29 @@ public struct TemporaryFullChargeSession: Sendable {
     private var disconnectedConfiguration: ChargeProtectionConfiguration?
 
     public init() {}
+
+    public enum EndReason: Equatable {
+        case completed
+        case disconnected
+    }
+
+    /// Completing the app's own session is independent of system policy.
+    /// Only the native Helper path uses this before deferring to macOS.
+    public mutating func endReason(
+        configuration: ChargeProtectionConfiguration,
+        battery: ChargeBatteryReading?,
+        systemAdapterConnected: Bool?,
+        usingBatteryPower: Bool?,
+        completesBeforeSystemDeferral: Bool
+    ) -> EndReason? {
+        if completesBeforeSystemDeferral, configuration.enabled, configuration.temporaryFullCharge,
+           let battery, battery.fullyCharged || battery.percentage >= 100 {
+            return .completed
+        }
+        return shouldEnd(configuration: configuration, adapterConnected: battery?.adapterConnected,
+                         systemAdapterConnected: systemAdapterConnected, usingBatteryPower: usingBatteryPower)
+            ? .disconnected : nil
+    }
 
     public mutating func shouldEnd(
         configuration: ChargeProtectionConfiguration,
@@ -1244,20 +1272,17 @@ public func resolvedUnownedPowerUIObservation(
     return observation
 }
 
-public func shouldPresentPowerUIRecoveryStatusItem(
+/// Menu-bar presentation requires confirmed external power. The system
+/// policy resolvers remain available to the main window while on battery.
+public func connectedChargeProtectionMenuReport(
     configuration: ChargeProtectionConfiguration,
     status: ChargeProtectionStatus?,
     now: Date = Date()
-) -> Bool {
+) -> ChargeProtectionStatus? {
     guard configuration.showMenuBarStatus,
-          !configuration.temporaryFullCharge,
           let status = matchingAppliedChargeStatus(configuration: configuration, status: status, now: now),
-          status.controlMethod == .powerUIOptimized80,
-          status.adapterConnected == true,
-          status.systemCalibration?.defersChargeControl != true,
-          status.systemChargeOverride?.defersChargeControl != true else { return false }
-    return status.powerUIPolicyConfirmed == false &&
-        currentChargeProtectionError(configuration: configuration, status: status, now: now) != nil
+          status.adapterConnected == true else { return nil }
+    return status
 }
 
 public func shouldPresentCalibrationStatusItem(
@@ -1265,8 +1290,11 @@ public func shouldPresentCalibrationStatusItem(
     status: ChargeProtectionStatus?,
     now: Date = Date()
 ) -> Bool {
-    configuration.showMenuBarStatus &&
-        resolvedSystemCalibration(configuration: configuration, status: status, now: now)?.defersChargeControl == true
+    guard let report = connectedChargeProtectionMenuReport(
+        configuration: configuration, status: status, now: now
+    ) else { return false }
+    return resolvedSystemCalibration(configuration: configuration, status: report, now: now)?
+        .defersChargeControl == true
 }
 
 /// A separate adapter observation for presentation alongside the system reading.

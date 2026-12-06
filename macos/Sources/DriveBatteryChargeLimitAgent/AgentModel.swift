@@ -216,6 +216,26 @@ enum ChargeLimitAgentPresentationState: Equatable {
     case systemCalibrationAwaitingConfirmation
     case attentionRequired
 
+    static func shouldShowStatusItem(
+        configuration: ChargeProtectionConfiguration,
+        status: ChargeProtectionStatus?,
+        now: Date = Date()
+    ) -> Bool {
+        guard let report = connectedChargeProtectionMenuReport(
+            configuration: configuration, status: status, now: now
+        ) else { return false }
+
+        switch resolve(configuration: configuration, status: report, now: now) {
+        case .systemCalibration, .systemCalibrationAwaitingConfirmation:
+            return shouldPresentCalibrationStatusItem(configuration: configuration, status: report, now: now)
+        case .systemTemporaryFullCharge, .systemFullChargeAwaitingConfirmation,
+             .attentionRequired, .systemPausedAtLimit, .limitReached, .aboveLimit:
+            return true
+        case .temporaryFullChargeRequested, .temporaryFullCharge, .protectionActive, .protectionUnconfirmed:
+            return false
+        }
+    }
+
     static func resolve(
         configuration: ChargeProtectionConfiguration,
         status: ChargeProtectionStatus?,
@@ -337,21 +357,8 @@ final class ChargeLimitAgentModel: ObservableObject {
     }
 
     var shouldShowStatusItem: Bool {
-        guard availability.permitsSoftwareControls,
-              configuration.enabled,
-              configuration.showMenuBarStatus else { return false }
-        switch presentationState {
-        case .systemCalibration, .systemCalibrationAwaitingConfirmation,
-             .systemTemporaryFullCharge, .systemFullChargeAwaitingConfirmation,
-             .attentionRequired, .systemPausedAtLimit:
-            return true
-        case .temporaryFullChargeRequested, .temporaryFullCharge:
-            return false
-        case .protectionActive, .limitReached, .aboveLimit, .protectionUnconfirmed:
-            return shouldPresentCalibrationStatusItem(configuration: configuration, status: status) ||
-                shouldPresentPowerUIRecoveryStatusItem(configuration: configuration, status: status) ||
-                shouldPresentChargeLimitStatusItem(configuration: configuration, status: status)
-        }
+        availability.permitsSoftwareControls &&
+            ChargeLimitAgentPresentationState.shouldShowStatusItem(configuration: configuration, status: status)
     }
 
     var shouldDismissPopoverForTemporaryFullCharge: Bool {
