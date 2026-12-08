@@ -433,7 +433,7 @@ struct ChargeStatusSafetyTests {
     func removedOverviewNotesStayRemoved() throws {
         let macOS = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
-        let views = try String(contentsOf: macOS.appendingPathComponent("Sources/DriveBatteryHealthViewer/Views.swift"), encoding: .utf8)
+        let views = try String(contentsOf: macOS.appendingPathComponent("Sources/DriveBatteryHealthViewer/OverviewViews.swift"), encoding: .utf8)
         // The report renderer and drive working-time help retain their explanations.
         let start = try #require(views.range(of: "struct OverviewView"))
         let end = try #require(views.range(of: "\nstruct ", range: start.upperBound..<views.endIndex))

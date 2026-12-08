@@ -1172,12 +1172,14 @@ struct CoreTests {
     @Test
     func testAboutUpdateActionAndHistoryListUseStableNativeComponents() throws {
         let sourceFile = URL(fileURLWithPath: #filePath)
-        let viewsURL = sourceFile
+        let viewsDirectory = sourceFile
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-            .appendingPathComponent("Sources/DriveBatteryHealthViewer/Views.swift")
-        let source = try String(contentsOf: viewsURL, encoding: .utf8)
+            .appendingPathComponent("Sources/DriveBatteryHealthViewer")
+        let source = try ["OverviewViews.swift", "HistoryAndReportViews.swift"]
+            .map { try String(contentsOf: viewsDirectory.appendingPathComponent($0), encoding: .utf8) }
+            .joined(separator: "\n")
         #expect(source.contains(".listStyle(.plain)"))
         #expect(source.contains("VersionUpdateTip()"))
         #expect(source.contains("DetailItem(model.t(\"unsafeShutdowns\"), drive.unsafeShutdowns.map(String.init))"))
@@ -1191,7 +1193,7 @@ struct CoreTests {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-            .appendingPathComponent("Sources/DriveBatteryHealthViewer/Views.swift")
+            .appendingPathComponent("Sources/DriveBatteryHealthViewer/OverviewViews.swift")
         let source = try String(contentsOf: viewsURL, encoding: .utf8)
 
         let rootStart = try #require(source.range(of: "struct RootView: View"))
@@ -2097,8 +2099,10 @@ struct CoreTests {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let helperURL = macosRoot.appendingPathComponent("Sources/DriveBatteryChargeHelper/main.swift")
-        let source = try String(contentsOf: helperURL, encoding: .utf8)
+        let helperDirectory = macosRoot.appendingPathComponent("Sources/DriveBatteryChargeHelper")
+        let source = try ["main.swift", "HelperSMCAndLogging.swift", "ChargeActuator.swift", "HelperLifecycleSupport.swift"]
+            .map { try String(contentsOf: helperDirectory.appendingPathComponent($0), encoding: .utf8) }
+            .joined(separator: "\n")
         #expect(source.contains("private let helperVersion = \"1.1.2.18\""))
         #expect(!source.contains("st_mode & S_IFLNK"))
         #expect(source.contains("output[resultOffset] == kOK"))
@@ -2223,7 +2227,7 @@ struct CoreTests {
         #expect(!controllerSource.contains("defaults.set(0.0"))
 
         let mainViewsSource = try String(
-            contentsOf: macosRoot.appendingPathComponent("Sources/DriveBatteryHealthViewer/Views.swift"),
+            contentsOf: macosRoot.appendingPathComponent("Sources/DriveBatteryHealthViewer/ChargeProtectionViews.swift"),
             encoding: .utf8
         )
         #expect(mainViewsSource.contains(".frame(maxWidth: .infinity, minHeight: 34)"))
@@ -2386,10 +2390,10 @@ struct CoreTests {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let source = try String(
-            contentsOf: macosRoot.appendingPathComponent("Sources/DriveBatteryHealthViewer/Views.swift"),
-            encoding: .utf8
-        )
+        let viewsDirectory = macosRoot.appendingPathComponent("Sources/DriveBatteryHealthViewer")
+        let source = try ["OverviewViews.swift", "ChargeProtectionViews.swift", "SharedViewComponents.swift"]
+            .map { try String(contentsOf: viewsDirectory.appendingPathComponent($0), encoding: .utf8) }
+            .joined(separator: "\n")
         let toolbarSource = try String(contentsOf: macosRoot.appendingPathComponent("Sources/DriveBatteryHealthViewer/MainWindowController.swift"), encoding: .utf8)
         #expect(toolbarSource.contains("(\"exportReport\", \"square.and.arrow.down\", #selector(exportReport))"))
         #expect(source.contains("DesktopMacEmptyCard()"))
