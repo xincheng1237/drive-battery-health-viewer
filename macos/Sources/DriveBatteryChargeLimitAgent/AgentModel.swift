@@ -1,4 +1,5 @@
 import ChargeProtectionCore
+import Darwin
 import Foundation
 
 enum AgentLanguage: String, CaseIterable {
@@ -285,6 +286,16 @@ final class ChargeLimitAgentModel: ObservableObject {
     @Published private(set) var status: ChargeProtectionStatus?
     @Published private(set) var language = AgentLanguage.current()
 
+    private struct FileSignature: Equatable {
+        let device: dev_t
+        let inode: ino_t
+        let size: off_t
+        let modifiedSeconds: Int
+        let modifiedNanoseconds: Int
+        let statusChangedSeconds: Int
+        let statusChangedNanoseconds: Int
+    }
+
     private let fileManager: FileManager
     private let configurationURL: URL
     private let helperStatusURL: URL
@@ -294,6 +305,11 @@ final class ChargeLimitAgentModel: ObservableObject {
     private let operatingSystemVersion: OperatingSystemVersion
     private var pollingTask: Task<Void, Never>?
     private var lastLanguagePreference: AgentLanguage?
+    private var cachedConfigurationSignature: FileSignature?
+    private var cachedStatusSignature: FileSignature?
+    private var cachedStatus: ChargeProtectionStatus?
+    private(set) var configurationDecodeCount = 0
+    private(set) var statusDecodeCount = 0
 
     init(
         fileManager: FileManager = .default,
@@ -456,29 +472,84 @@ final class ChargeLimitAgentModel: ObservableObject {
             language = currentLanguage
             lastLanguagePreference = currentLanguage
         }
-        if let data = try? Data(contentsOf: configurationURL),
-           var decoded = try? decoder.decode(ChargeProtectionConfiguration.self, from: data),
-           decoded.isValid {
-            decoded.fixedLimit = ChargeLimitCapabilityPolicy.normalized(
-                decoded.fixedLimit,
-                isAppleSilicon: isAppleSilicon,
-                operatingSystemVersion: operatingSystemVersion
-            )
-            if isPowerUIEightyOnly, decoded.enabled, decoded.fixedLimit == .oneHundred {
-                decoded.enabled = false
-                decoded.temporaryFullCharge = false
-            }
-            if configuration != decoded {
-                configuration = decoded
-            }
+        reloadConfigurationIfChanged()
+        reloadStatusIfChanged(now: now)
+    }
+
+    private func reloadConfigurationIfChanged() {
+        guard let signature = fileSignature(at: configurationURL) else {
+            cachedConfigurationSignature = nil
+            return
         }
-        if let data = try? Data(contentsOf: helperStatusURL),
-           let decoded = try? decoder.decode(ChargeProtectionStatus.self, from: data),
-           decoded.isFresh(at: now) {
+        guard signature != cachedConfigurationSignature else { return }
+        guard let data = try? Data(contentsOf: configurationURL) else {
+            cachedConfigurationSignature = nil
+            return
+        }
+        configurationDecodeCount += 1
+        guard var decoded = try? decoder.decode(ChargeProtectionConfiguration.self, from: data),
+              decoded.isValid else {
+            cachedConfigurationSignature = nil
+            return
+        }
+        decoded.fixedLimit = ChargeLimitCapabilityPolicy.normalized(
+            decoded.fixedLimit,
+            isAppleSilicon: isAppleSilicon,
+            operatingSystemVersion: operatingSystemVersion
+        )
+        if isPowerUIEightyOnly, decoded.enabled, decoded.fixedLimit == .oneHundred {
+            decoded.enabled = false
+            decoded.temporaryFullCharge = false
+        }
+        cachedConfigurationSignature = signature
+        if configuration != decoded {
+            configuration = decoded
+        }
+    }
+
+    private func reloadStatusIfChanged(now: Date) {
+        guard let signature = fileSignature(at: helperStatusURL) else {
+            cachedStatusSignature = nil
+            cachedStatus = nil
+            if status != nil { status = nil }
+            return
+        }
+        if signature != cachedStatusSignature {
+            guard let data = try? Data(contentsOf: helperStatusURL) else {
+                cachedStatusSignature = nil
+                cachedStatus = nil
+                if status != nil { status = nil }
+                return
+            }
+            statusDecodeCount += 1
+            guard let decoded = try? decoder.decode(ChargeProtectionStatus.self, from: data) else {
+                cachedStatusSignature = nil
+                cachedStatus = nil
+                if status != nil { status = nil }
+                return
+            }
+            cachedStatusSignature = signature
+            cachedStatus = decoded
+        }
+        if let decoded = cachedStatus, decoded.isFresh(at: now) {
             if status != decoded { status = decoded }
         } else {
             if status != nil { status = nil }
         }
+    }
+
+    private func fileSignature(at url: URL) -> FileSignature? {
+        var info = stat()
+        guard stat(url.path, &info) == 0 else { return nil }
+        return FileSignature(
+            device: info.st_dev,
+            inode: info.st_ino,
+            size: info.st_size,
+            modifiedSeconds: info.st_mtimespec.tv_sec,
+            modifiedNanoseconds: info.st_mtimespec.tv_nsec,
+            statusChangedSeconds: info.st_ctimespec.tv_sec,
+            statusChangedNanoseconds: info.st_ctimespec.tv_nsec
+        )
     }
 
     private func updateConfiguration(
@@ -499,6 +570,9 @@ final class ChargeLimitAgentModel: ObservableObject {
             try fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
             try SecureAtomicFile.write(encoder.encode(updated), to: configurationURL, mode: 0o600)
             configuration = updated
+            if !(isPowerUIEightyOnly && updated.enabled && updated.fixedLimit == .oneHundred) {
+                cachedConfigurationSignature = fileSignature(at: configurationURL)
+            }
         } catch {
             // The root helper fails safe and restores normal charging if it can
             // no longer read a valid configuration. This UI never weakens file
