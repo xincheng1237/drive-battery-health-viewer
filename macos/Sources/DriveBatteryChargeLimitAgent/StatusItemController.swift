@@ -490,7 +490,7 @@ final class ChargeLimitAgentStatusItemController: NSObject, NSPopoverDelegate {
         case .systemCalibration, .systemCalibrationAwaitingConfirmation:
             return calibratingImage()
         case .systemTemporaryFullCharge, .systemFullChargeAwaitingConfirmation:
-            return NSImage(systemSymbolName: "battery.100percent.bolt", accessibilityDescription: nil)
+            return systemFullChargeImage()
         case .protectionUnconfirmed, .temporaryFullChargeRequested, .temporaryFullCharge:
             return nil
         case .systemPausedAtLimit:
@@ -502,9 +502,7 @@ final class ChargeLimitAgentStatusItemController: NSObject, NSPopoverDelegate {
         }
     }
 
-    /// The existing battery silhouette with two circular arrows cut out.
-    /// Static template art stays legible and respects reduced motion.
-    static func calibratingImage() -> NSImage {
+    private static func makeBatteryTemplateImage(cutout: @escaping () -> Void) -> NSImage {
         let image = NSImage(size: NSSize(width: 24, height: 16), flipped: false) { _ in
             NSGraphicsContext.saveGraphicsState()
             NSColor.black.setFill()
@@ -513,6 +511,34 @@ final class ChargeLimitAgentStatusItemController: NSObject, NSPopoverDelegate {
             NSBezierPath(roundedRect: NSRect(x: 20.4, y: 5.85, width: 1.85, height: 4.3),
                          xRadius: 0.8, yRadius: 0.8).fill()
             NSGraphicsContext.current?.compositingOperation = .destinationOut
+            cutout()
+            NSGraphicsContext.restoreGraphicsState()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
+    /// The existing battery silhouette with a centered lightning bolt cut out.
+    /// Static template art matches the calibrating and limit-reached icons.
+    static func systemFullChargeImage() -> NSImage {
+        makeBatteryTemplateImage {
+            let bolt = NSBezierPath()
+            bolt.move(to: NSPoint(x: 12.3, y: 11.9))
+            bolt.line(to: NSPoint(x: 8.1, y: 7.5))
+            bolt.line(to: NSPoint(x: 10.9, y: 7.5))
+            bolt.line(to: NSPoint(x: 9.9, y: 4.1))
+            bolt.line(to: NSPoint(x: 14.1, y: 8.5))
+            bolt.line(to: NSPoint(x: 11.3, y: 8.5))
+            bolt.close()
+            bolt.fill()
+        }
+    }
+
+    /// The existing battery silhouette with two circular arrows cut out.
+    /// Static template art stays legible and respects reduced motion.
+    static func calibratingImage() -> NSImage {
+        makeBatteryTemplateImage {
             let center = NSPoint(x: 11.1, y: 8)
             for angles in [(CGFloat(150), CGFloat(20)), (CGFloat(330), CGFloat(200))] {
                 let arc = NSBezierPath()
@@ -532,33 +558,14 @@ final class ChargeLimitAgentStatusItemController: NSObject, NSPopoverDelegate {
             lowerHead.line(to: NSPoint(x: 7.2, y: 6.5))
             lowerHead.line(to: NSPoint(x: 9.3, y: 6.7))
             lowerHead.close(); lowerHead.fill()
-            NSGraphicsContext.restoreGraphicsState()
-            return true
         }
-        image.isTemplate = true
-        return image
     }
 
     /// One solid, fully charged battery silhouette with a centered checkmark
     /// cut out of it. As a template image AppKit supplies the native menu-bar
     /// colour and automatically adapts to light and dark menu bars.
     static func reachedLimitImage() -> NSImage? {
-        let image = NSImage(size: NSSize(width: 24, height: 16), flipped: false) { _ in
-            NSGraphicsContext.saveGraphicsState()
-            NSColor.black.setFill()
-            let body = NSBezierPath(
-                roundedRect: NSRect(x: 2.2, y: 2.65, width: 17.8, height: 10.7),
-                xRadius: 2.45,
-                yRadius: 2.45
-            )
-            body.fill()
-            NSBezierPath(
-                roundedRect: NSRect(x: 20.4, y: 5.85, width: 1.85, height: 4.3),
-                xRadius: 0.8,
-                yRadius: 0.8
-            ).fill()
-
-            NSGraphicsContext.current?.compositingOperation = .destinationOut
+        makeBatteryTemplateImage {
             let check = NSBezierPath()
             check.move(to: NSPoint(x: 6.9, y: 8.15))
             check.line(to: NSPoint(x: 9.75, y: 5.7))
@@ -567,10 +574,6 @@ final class ChargeLimitAgentStatusItemController: NSObject, NSPopoverDelegate {
             check.lineCapStyle = .round
             check.lineJoinStyle = .round
             check.stroke()
-            NSGraphicsContext.restoreGraphicsState()
-            return true
         }
-        image.isTemplate = true
-        return image
     }
 }

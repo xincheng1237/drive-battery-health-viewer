@@ -93,10 +93,29 @@ struct ChargeStatusSafetyTests {
         for state in hidden {
             #expect(ChargeLimitAgentStatusItemController.statusItemImage(for: state) == nil)
         }
-        let reached = try #require(ChargeLimitAgentStatusItemController.statusItemImage(for: .limitReached)?.tiffRepresentation)
+        let fullChargeGlyph = ChargeLimitAgentStatusItemController.systemFullChargeImage()
+        #expect(fullChargeGlyph.isTemplate)
+        #expect(fullChargeGlyph.size == NSSize(width: 24, height: 16))
+        let bitmap = try #require(fullChargeGlyph.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
+        let visiblePixelCount = (0..<bitmap.pixelsHigh).reduce(0) { count, y in
+            count + (0..<bitmap.pixelsWide).filter { x in
+                (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.05
+            }.count
+        }
+        #expect(visiblePixelCount > 100)
+        #expect((0..<bitmap.pixelsHigh).allSatisfy { (bitmap.colorAt(x: 0, y: $0)?.alphaComponent ?? 0) <= 0.05 })
+        #expect((0..<bitmap.pixelsHigh).allSatisfy { (bitmap.colorAt(x: bitmap.pixelsWide - 1, y: $0)?.alphaComponent ?? 0) <= 0.05 })
+
+        let fullChargeData = try #require(fullChargeGlyph.tiffRepresentation)
+        let reachedData = try #require(ChargeLimitAgentStatusItemController.reachedLimitImage()?.tiffRepresentation)
+        let calibratingData = try #require(ChargeLimitAgentStatusItemController.calibratingImage().tiffRepresentation)
+        #expect(fullChargeData != reachedData)
+        #expect(fullChargeData != calibratingData)
+
         for state: State in [.systemTemporaryFullCharge, .systemFullChargeAwaitingConfirmation] {
-            let fullCharge = try #require(ChargeLimitAgentStatusItemController.statusItemImage(for: state)?.tiffRepresentation)
-            #expect(fullCharge != reached)
+            let stateImage = try #require(ChargeLimitAgentStatusItemController.statusItemImage(for: state))
+            #expect(stateImage.size == NSSize(width: 24, height: 16))
+            #expect(stateImage.tiffRepresentation == fullChargeData)
         }
     }
 
