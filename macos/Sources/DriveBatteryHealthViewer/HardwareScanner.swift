@@ -443,9 +443,10 @@ struct HardwareScanner: HardwareScanning {
         return try? JSONSerialization.jsonObject(with: output.data)
     }
 
-    private func plistCommand(_ executable: String, _ arguments: [String]) throws -> Any {
+    private func plistCommand(_ executable: String, _ arguments: [String], allowsEmpty: Bool = false) throws -> Any {
         if Task.isCancelled { throw CancellationError() }
         let output = try runner.run(executable, arguments: arguments)
+        if allowsEmpty, output.status == 0, output.data.isEmpty { return [] as [Any] }
         guard output.status == 0, !output.data.isEmpty else {
             let message = output.errorText.trimmingCharacters(in: .whitespacesAndNewlines)
             throw ScannerError.commandFailed(message.isEmpty ? "\(URL(fileURLWithPath: executable).lastPathComponent) failed" : message)
@@ -500,10 +501,10 @@ struct HardwareScanner: HardwareScanning {
         ] {
             guard !Task.isCancelled, Date() < enrichmentDeadline else { break }
             do {
-                let object = try plistCommand("/usr/sbin/ioreg", ["-r", "-c", className, "-a"])
+                let object = try plistCommand("/usr/sbin/ioreg", ["-r", "-c", className, "-a"], allowsEmpty: true)
                 collectProfiles(object, inherited: [:], into: &profiles)
             } catch {
-                logger.log(.warning, category: "hardware", event: "ioreg_read_failed", message: "An IOKit storage registry class could not be read.")
+                logger.log(.warning, category: "hardware", event: "ioreg_read_failed", message: "Could not read IOKit storage registry class \(className).")
                 if error.localizedDescription.localizedCaseInsensitiveContains("timed out") { break }
             }
         }

@@ -16,7 +16,7 @@ public enum FixedChargeLimit: Int, Codable, CaseIterable, Sendable {
 }
 
 public enum ChargeLimitCapabilityPolicy: Sendable {
-    /// macOS 15.8 on Apple Silicon exposes the native optimized-charging path
+    /// macOS 15.8 and later macOS 15 releases use the native optimized-charging path
     /// used by PowerUI, but does not expose arbitrary MCL targets on the tested
     /// hardware. Keep every fixed level visible for continuity: 80% selects
     /// the native limit, while 100% represents normal charging with protection
@@ -27,7 +27,7 @@ public enum ChargeLimitCapabilityPolicy: Sendable {
     ) -> Bool {
         isAppleSilicon &&
             operatingSystemVersion.majorVersion == 15 &&
-            operatingSystemVersion.minorVersion == 8
+            operatingSystemVersion.minorVersion >= 8
     }
 
     public static func permits(
@@ -526,22 +526,9 @@ public func inspectPowerUIOwnershipFile(at url: URL, requireRoot: Bool = true) -
 
 public enum PowerUIOwnershipStore {
     public static func write(_ marker: PowerUIOwnershipMarker, to url: URL) throws {
-        let directory = url.deletingLastPathComponent()
-        var template = directory.appendingPathComponent(".powerui-owner.XXXXXX").path.utf8CString
-        let descriptor = template.withUnsafeMutableBufferPointer { mkstemp($0.baseAddress!) }
-        guard descriptor >= 0 else { throw posixError() }
-        let temporaryPath = template.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
-        let file = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
-        defer { _ = unlink(temporaryPath) }
-        guard fchmod(descriptor, 0o600) == 0 else { throw posixError() }
-        if geteuid() == 0 {
-            guard fchown(descriptor, 0, 0) == 0 else { throw posixError() }
-        }
-        try file.write(contentsOf: JSONEncoder().encode(marker))
-        try file.synchronize()
-        try file.close()
-        guard rename(temporaryPath, url.path) == 0 else { throw posixError() }
-        try syncDirectory(directory)
+        let owner: (uid: uid_t, gid: gid_t)? = geteuid() == 0 ? (0, 0) : nil
+        try SecureAtomicFile.write(JSONEncoder().encode(marker), to: url, mode: 0o600, owner: owner)
+        try syncDirectory(url.deletingLastPathComponent())
     }
 
     public static func remove(at url: URL) throws {
@@ -677,6 +664,23 @@ public func migratePowerUIOwnership(
 public let verifiedPowerUIMacOSBuilds: Set<String> = ["24H212"]
 public func isVerifiedPowerUIMacOSBuild(_ buildVersion: String) -> Bool {
     verifiedPowerUIMacOSBuilds.contains(buildVersion)
+}
+
+public struct UnverifiedPowerUIBuildWarning {
+    private var lastUnverifiedBuildReported: String?
+
+    public init() {}
+
+    public mutating func observe(_ build: String?) -> String? {
+        if let build, isVerifiedPowerUIMacOSBuild(build) {
+            lastUnverifiedBuildReported = nil
+            return nil
+        }
+        let reportedBuild = build ?? "unknown"
+        guard lastUnverifiedBuildReported != reportedBuild else { return nil }
+        lastUnverifiedBuildReported = reportedBuild
+        return reportedBuild
+    }
 }
 
 public func currentOSBuildVersion() -> String? {

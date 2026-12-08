@@ -11,7 +11,7 @@ import Foundation
 import IOKit
 import IOKit.ps
 
-private let helperVersion = "1.1.2.17"
+private let helperVersion = "1.1.2.18"
 
 private enum HelperExit: Int32 {
     case success = 0
@@ -871,12 +871,16 @@ private func cleanUpAfterApplicationRemoval(_ arguments: HelperArguments) -> Nev
 }
 
 private func secureConfiguration(at url: URL, ownerUID: uid_t) -> ChargeProtectionConfiguration? {
+    let descriptor = open(url.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
+    guard descriptor >= 0 else { return nil }
+    let file = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+    defer { try? file.close() }
     var information = stat()
-    guard lstat(url.path, &information) == 0,
+    guard fstat(descriptor, &information) == 0,
           (information.st_mode & S_IFMT) == S_IFREG,
           information.st_uid == ownerUID,
           information.st_mode & 0o022 == 0,
-          let data = try? Data(contentsOf: url),
+          let data = try? file.readToEnd(),
           let configuration = try? JSONDecoder.chargeProtection.decode(ChargeProtectionConfiguration.self, from: data),
           configuration.isValid else { return nil }
     return configuration
@@ -889,14 +893,7 @@ private func writeConfiguration(
 ) -> Bool {
     do {
         let data = try JSONEncoder.chargeProtection.encode(configuration)
-        let temporary = url.deletingLastPathComponent().appendingPathComponent(".config-\(UUID().uuidString)")
-        try data.write(to: temporary, options: .atomic)
-        guard chown(temporary.path, ownerUID, gid_t.max) == 0,
-              chmod(temporary.path, 0o600) == 0 else {
-            try? FileManager.default.removeItem(at: temporary)
-            return false
-        }
-        _ = try FileManager.default.replaceItemAt(url, withItemAt: temporary)
+        try SecureAtomicFile.write(data, to: url, mode: 0o600, owner: (ownerUID, gid_t.max))
         return true
     } catch {
         return false
@@ -955,11 +952,7 @@ private func writeStatusIfChanged(
     guard snapshot != previous else { return }
     do {
         let data = try JSONEncoder.chargeProtection.encode(status)
-        try data.write(to: url, options: .atomic)
-        try FileManager.default.setAttributes(
-            [.posixPermissions: 0o644, .ownerAccountID: 0, .groupOwnerAccountID: 0],
-            ofItemAtPath: url.path
-        )
+        try SecureAtomicFile.write(data, to: url, mode: 0o644, owner: (0, 0))
         previous = snapshot
     } catch {
         JSONLineLogger.write("error", category: "charge", event: "status_write_failed", message: "Unable to write helper status.")
@@ -1182,6 +1175,7 @@ var holdingLimit: FixedChargeLimit?
 var lastConfigurationInvalid = false
 var wasEnabled = false
 var lastBatteryReadFailed = false
+var unverifiedBuildWarning = UnverifiedPowerUIBuildWarning()
 var lastActuationFailed = false
 var lastRestorationFailed = false
 var systemOverrideTracker = SystemChargeOverrideTracker()
@@ -1523,11 +1517,15 @@ while true {
     }
     lastBatteryReadFailed = false
     if actuator.method == .powerUIOptimized80 {
-        guard let buildVer = currentOSBuildVersion(), isVerifiedPowerUIMacOSBuild(buildVer) else {
+        let build = currentOSBuildVersion()
+        let warningBuild = unverifiedBuildWarning.observe(build)
+        guard let build, isVerifiedPowerUIMacOSBuild(build) else {
             _ = actuator.allowCharging()
             holdingLimit = nil
-            let errMessage = "Native PowerUI 80% control is not verified on macOS build \(currentOSBuildVersion() ?? "unknown")"
-            JSONLineLogger.write("warning", category: "charge", event: "unverified_macos_build", message: errMessage)
+            let errMessage = "Native PowerUI 80% control is not verified on macOS build \(build ?? "unknown")"
+            if warningBuild != nil {
+                JSONLineLogger.write("warning", category: "charge", event: "unverified_macos_build", message: errMessage)
+            }
             writeStatusIfChanged(ChargeProtectionStatus(
                 helperVersion: helperVersion,
                 installed: true,

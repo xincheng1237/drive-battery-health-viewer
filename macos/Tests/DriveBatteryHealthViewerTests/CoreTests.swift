@@ -714,7 +714,7 @@ struct CoreTests {
         let plist = try #require(try PropertyListSerialization.propertyList(from: plistData, options: [], format: nil) as? [String: Any])
         #expect(plist["CFBundleShortVersionString"] as? String == applicationVersion)
         let bundleBuild = try #require(plist["CFBundleVersion"] as? String)
-        #expect(bundleBuild == "73")
+        #expect(bundleBuild == "74")
         for script in ["build-universal.sh", "build-dmg.sh"] {
             let text = try String(contentsOf: macosRoot.appendingPathComponent("scripts/\(script)"), encoding: .utf8)
             #expect(text.contains("version=\"\(applicationVersion)\""))
@@ -1336,6 +1336,66 @@ struct CoreTests {
         #expect(NSImage(systemSymbolName: "powerplug.fill", accessibilityDescription: nil) != nil)
         #expect(NSImage(systemSymbolName: "checkmark", accessibilityDescription: nil) != nil)
         #expect(NSImage(systemSymbolName: "square.and.arrow.down", accessibilityDescription: nil) != nil)
+    }
+
+    @Test func nativePowerUIWarningsAreDeduplicatedUntilBuildChangesOrRecovers() {
+        var warnings = UnverifiedPowerUIBuildWarning()
+        let builds: [String?] = ["24H999", "24H999", nil, nil, "24H998", "24H212", "24H998"]
+        let logged = builds.map { warnings.observe($0) }
+        #expect(logged == ["24H999", nil, "unknown", nil, "24H998", nil, "24H998"])
+        let macOS159 = OperatingSystemVersion(majorVersion: 15, minorVersion: 9, patchVersion: 0)
+        #expect(ChargeLimitCapabilityPolicy.isPowerUIEightyOnly(isAppleSilicon: true, operatingSystemVersion: macOS159))
+        #expect(!ChargeLimitCapabilityPolicy.isPowerUIEightyOnly(isAppleSilicon: false, operatingSystemVersion: macOS159))
+        #expect(!ChargeLimitCapabilityPolicy.permits(.ninety, isAppleSilicon: true, operatingSystemVersion: macOS159))
+        #expect(!isVerifiedPowerUIMacOSBuild("24J101"))
+    }
+
+    @Test func secureAtomicWriterPublishesRequestedPermissionsAndReplacesSymlinkItself() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let target = folder.appendingPathComponent("status.json")
+        let other = folder.appendingPathComponent("unrelated")
+        try Data([1]).write(to: other)
+        try FileManager.default.createSymbolicLink(at: target, withDestinationURL: other)
+        for mode: UInt16 in [0o600, 0o644] {
+            let data = Data([UInt8(truncatingIfNeeded: mode)])
+            try SecureAtomicFile.write(data, to: target, mode: mode)
+            let attributes = try FileManager.default.attributesOfItem(atPath: target.path)
+            #expect((attributes[.posixPermissions] as? NSNumber)?.uint16Value == mode)
+            #expect(attributes[.type] as? FileAttributeType == .typeRegular)
+            #expect(try Data(contentsOf: target) == data)
+        }
+        #expect(try Data(contentsOf: other) == Data([1]))
+        #expect(try Set(FileManager.default.contentsOfDirectory(atPath: folder.path)) == ["status.json", "unrelated"])
+    }
+
+    @Test func storageIORegistryOnlyWarnsForNamedFailures() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let logger = DiagnosticLogger(directory: folder)
+        let classes = ["IONVMeBlockStorageDevice", "AppleANS3NVMeController", "IONVMeController",
+                       "IOBlockStorageDevice", "IOUSBMassStorageInterfaceNub",
+                       "IOSCSIPeripheralDeviceNub", "IOSCSILogicalUnitNub"]
+        var outputs = Dictionary(uniqueKeysWithValues: classes.map {
+            (FixtureRunner.key("/usr/sbin/ioreg", ["-r", "-c", $0, "-a"]), CommandOutput.success(Data()))
+        })
+        outputs[FixtureRunner.key("/usr/sbin/ioreg", ["-r", "-c", "IOSCSIPeripheralDeviceNub", "-a"])] = .failure
+        outputs[FixtureRunner.key("/usr/sbin/ioreg", ["-r", "-c", "IOSCSILogicalUnitNub", "-a"])] = .success(Data([0xff]))
+        outputs[FixtureRunner.key("/usr/sbin/diskutil", ["list", "-plist", "physical"])] = .success(
+            plist(["AllDisksAndPartitions": [["DeviceIdentifier": "disk2"]]]))
+        outputs[FixtureRunner.key("/usr/sbin/diskutil", ["info", "-plist", "disk2"])] = .success(
+            plist(["DeviceIdentifier": "disk2", "Whole": true, "VirtualOrPhysical": "Physical",
+                   "MediaName": "Fixture SSD", "TotalSize": 1_000_000_000, "Internal": false]))
+        _ = try HardwareScanner(runner: FixtureRunner(outputs: outputs), smartctlPaths: [], logger: logger).scanDrives()
+        logger.flush()
+        let logs = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        let warnings = try logs.filter { $0.pathExtension == "jsonl" }
+            .flatMap { try String(contentsOf: $0, encoding: .utf8).split(separator: "\n") }
+            .filter { $0.contains("ioreg_read_failed") }
+        #expect(warnings.count == 2)
+        #expect(warnings.contains { $0.contains("IOSCSIPeripheralDeviceNub") })
+        #expect(warnings.contains { $0.contains("IOSCSILogicalUnitNub") })
     }
 
     @Test
@@ -2039,7 +2099,7 @@ struct CoreTests {
             .deletingLastPathComponent()
         let helperURL = macosRoot.appendingPathComponent("Sources/DriveBatteryChargeHelper/main.swift")
         let source = try String(contentsOf: helperURL, encoding: .utf8)
-        #expect(source.contains("private let helperVersion = \"1.1.2.17\""))
+        #expect(source.contains("private let helperVersion = \"1.1.2.18\""))
         #expect(!source.contains("st_mode & S_IFLNK"))
         #expect(source.contains("output[resultOffset] == kOK"))
         #expect(source.contains("return true"))

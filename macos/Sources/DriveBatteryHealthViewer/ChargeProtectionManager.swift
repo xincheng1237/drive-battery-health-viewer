@@ -938,8 +938,7 @@ final class ChargeProtectionManager: ObservableObject {
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         try fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
         let data = try encoder.encode(configuration)
-        try data.write(to: url, options: .atomic)
-        try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        try SecureAtomicFile.write(data, to: url, mode: 0o600)
     }
 
 }

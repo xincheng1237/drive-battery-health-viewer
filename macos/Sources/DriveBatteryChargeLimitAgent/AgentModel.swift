@@ -497,8 +497,7 @@ final class ChargeLimitAgentModel: ObservableObject {
             let directory = configurationURL.deletingLastPathComponent()
             try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
             try fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
-            try encoder.encode(updated).write(to: configurationURL, options: .atomic)
-            try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: configurationURL.path)
+            try SecureAtomicFile.write(encoder.encode(updated), to: configurationURL, mode: 0o600)
             configuration = updated
         } catch {
             // The root helper fails safe and restores normal charging if it can
