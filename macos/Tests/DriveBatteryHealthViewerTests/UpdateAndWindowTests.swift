@@ -182,13 +182,27 @@ struct UpdateAndWindowTests {
     @Test(arguments: [AppLanguage.english, .simplifiedChinese, .russian, .french, .german, .korean, .japanese])
     func version13NotesGroupImprovementsPerformanceAndFixes(_ language: AppLanguage) throws {
         let releases = ChangelogRelease.localized(for: language)
-        let latest = try #require(releases.first)
-        #expect(latest.version == "1.3")
+        let version13 = try #require(releases.first { $0.version == "1.3" })
         #expect(!releases.contains { $0.version == "1.2.1" })
-        #expect(latest.sections.map(\.kind) == [.performance, .improvement, .fix])
-        #expect(latest.sections.map { $0.items.count } == [3, 3, 5])
+        #expect(version13.sections.map(\.kind) == [.performance, .improvement, .fix])
+        #expect(version13.sections.map { $0.items.count } == [3, 3, 5])
         #expect(ChangelogItemKind.performance.title(for: language) != "changelogPerformance")
         #expect(NSImage(systemSymbolName: ChangelogItemKind.performance.symbol, accessibilityDescription: nil) != nil)
+    }
+
+    @Test(arguments: [AppLanguage.english, .simplifiedChinese, .russian, .french, .german, .korean, .japanese])
+    func version131NotesGroupImprovementsAndFixes(_ language: AppLanguage) throws {
+        let releases = ChangelogRelease.localized(for: language)
+        let latest = try #require(releases.first)
+        #expect(latest.version == "1.3.1")
+        #expect(latest.sections.map(\.kind) == [.improvement, .fix])
+        #expect(latest.sections.map { $0.items.count } == [3, 4])
+        for section in latest.sections {
+            #expect(!section.kind.title(for: language).isEmpty)
+            for item in section.items {
+                #expect(!item.isEmpty && !item.hasPrefix("release131"))
+            }
+        }
     }
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["DBHV_EXPORT_CHANGELOG"] != nil))

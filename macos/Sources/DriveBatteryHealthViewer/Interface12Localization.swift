@@ -56,6 +56,69 @@ extension L10n {
             "release12Layout": ["Refined layout and typography for easier reading across window sizes and display settings.", "优化界面布局与文字排版，改善不同窗口大小及显示设置下的阅读体验。", "Компоновка и оформление текста улучшены для разных размеров окна и настроек отображения.", "La mise en page et la typographie ont été améliorées pour faciliter la lecture selon la taille de la fenêtre et les réglages d’affichage.", "Layout und Typografie wurden für unterschiedliche Fenster- und Darstellungsgrößen verbessert.", "다양한 창 크기와 화면 표시 설정에서 읽기 쉽도록 배치와 글자 배열을 개선했습니다.", "さまざまなウインドウサイズや表示設定で読みやすくなるよう、レイアウトと文字組みを改善しました。"],
             "release112Updater": ["Improved in-app updates so you can read release notes, download updates and install them from the app.", "优化应用内更新功能，支持查看更新内容、下载并安装更新。", "В приложении можно читать описание обновлений, загружать и устанавливать их.", "La mise à jour intégrée permet de consulter les nouveautés, de télécharger et d’installer les mises à jour.", "Die integrierte Updatefunktion zeigt Versionshinweise an und ermöglicht Download und Installation.", "앱에서 업데이트 내용을 확인하고 다운로드 및 설치할 수 있도록 개선했습니다.", "アプリ内で更新内容の確認、ダウンロード、インストールができるように改善しました。"],
             "release112PauseFix": ["Fixed a false charge protection failure message during system battery calibration or a temporary full charge.", "修复系统进行电池校准或临时允许充满电时，应用可能错误提示充电保护失败的问题。", "Устранено ошибочное сообщение о сбое защиты во время калибровки или временной полной зарядки.", "Correction d’une fausse alerte de protection de charge pendant l’étalonnage ou une charge complète temporaire.", "Eine falsche Ladeschutz-Fehlermeldung bei der Kalibrierung oder einer vorübergehenden Vollladung wurde behoben.", "배터리 보정 또는 일시 완충 중 충전 보호 실패가 잘못 표시되던 문제를 수정했습니다.", "バッテリー校正中や一時的な満充電時に、充電保護の失敗が誤表示される問題を修正しました。"],
+            "release131SystemFullIcon": [
+                "Unified the menu bar icon for system temporary full charging with the existing battery style, and refined the release notes scrollbar.",
+                "统一系统临时充满电时的菜单栏图标样式，使其与现有电池图标保持一致，并优化更新日志滚动条交互。",
+                "Значок временной полной зарядки в строке меню приведён к единому стилю с остальными значками батареи, а полоса прокрутки журнала изменений доработана.",
+                "Harmonisation de l’icône de charge complète temporaire du système dans la barre des menus avec les autres icônes de batterie, et amélioration de la barre de défilement des notes de version.",
+                "Das Menüleistensymbol für vorübergehendes vollständiges Laden durch das System wurde an den Stil der übrigen Akkusymbole angepasst und die Bildlaufleiste der Versionshinweise verfeinert.",
+                "시스템 일시 완충 시 표시되는 메뉴 막대 아이콘을 기존 배터리 아이콘 스타일과 통일하고, 업데이트 기록 스크롤 막대 동작을 다듬었습니다.",
+                "システムの一時的な満充電時に表示されるメニューバーアイコンを既存のバッテリーアイコンと統一し、更新履歴のスクロールバーを調整しました。"
+            ],
+            "release131PowerVisibility": [
+                "Automatically closes the menu bar popover and fades out the icon when power is unplugged or unknown, while keeping system override and calibration notices in Overview.",
+                "拔除电源或供电状态未知时自动收起菜单栏弹窗并淡出图标，同时在概览中保留系统临时满充与校准说明。",
+                "При отключении питания или неизвестном статусе питания всплывающее окно автоматически закрывается и значок плавно скрывается, а пояснения о временной зарядке и калибровке остаются в обзоре.",
+                "Fermeture automatique de la fenêtre contextuelle et disparition progressive de l’icône lorsque l’alimentation est débranchée ou incertaine, tout en conservant les explications sur la charge temporaire et l’étalonnage dans Aperçu.",
+                "Beim Trennen des Netzteils oder bei unklarem Stromstatus schließt sich das Menüleisten-Popover automatisch und das Symbol wird ausgeblendet, während Hinweise zu vorübergehendem Laden und Kalibrierung in der Übersicht erhalten bleiben.",
+                "전원을 분리하거나 전원 상태가 불명확하면 메뉴 막대 팝오버를 자동으로 닫고 아이콘을 서서히 숨기며, 개요에서는 시스템 일시 완충 및 보정 안내를 계속 표시합니다.",
+                "電源が抜かれたり電源状態が不明になったりするとメニューバーのポップオーバーを自動的に閉じてアイコンをフェードアウトさせつつ、概要にはシステムの一時満充電と校正の説明を残します。"
+            ],
+            "release131Persistence": [
+                "Hardened atomic file writes for charge protection settings and status, and prevented unbounded growth of saved history.",
+                "加固充电保护配置与状态文件的原子写入，并限制历史记录无限增长。",
+                "Усилена атомарная запись файлов настроек и состояния защиты зарядки, а также предотвращён бесконечный рост сохранённой истории.",
+                "Renforcement de l’écriture atomique des fichiers de réglage et d’état de protection de charge, et limitation de l’historique enregistré afin d’éviter une croissance illimitée.",
+                "Atomares Schreiben von Ladeschutz-Einstellungen und -Statusdateien wurde gehärtet und ein unbegrenztes Anwachsen gespeicherter Verlaufsdaten verhindert.",
+                "충전 보호 설정 및 상태 파일의 원자적 쓰기를 강화하고 저장된 기록이 무한히 늘어나지 않도록 제한했습니다.",
+                "充電保護の設定および状態ファイルのアトミック書き込みを強化し、履歴の無制限な増加を抑えました。"
+            ],
+            "release131Native80Stability": [
+                "Fixed macOS 15.8 native 80% charge limit handling to distinguish system optimized-charging pauses from app control, avoiding false error messages and unintended Charge to Full This Time triggers.",
+                "改进 macOS 15.8 原生 80% 充电上限稳定性，准确区分系统优化充电停充与应用接管状态，消除误报红字并避免系统暂停期间误触发“本次充满”。",
+                "Повышена стабильность нативного лимита 80 % в macOS 15.8: приостановка оптимизированной зарядкой системы корректно отличается от управления приложением, что устраняет ложные ошибки и случайный запуск разовой полной зарядки.",
+                "Amélioration de la stabilité de la limite native à 80 % sur macOS 15.8 : les pauses de charge optimisée du système sont distinguées du contrôle de l’app, évitant les fausses alertes et le déclenchement involontaire de Charger complètement cette fois.",
+                "Die Stabilität des nativen 80-%-Ladelimits unter macOS 15.8 wurde verbessert: Systempausen beim optimierten Laden werden zuverlässig von der App-Steuerung unterschieden, was Fehlermeldungen und versehentliches Auslösen von „Diesmal vollständig laden“ verhindert.",
+                "macOS 15.8 네이티브 80% 충전 한도의 안정성을 개선해 시스템의 최적화된 충전 일시 중지와 앱 제어를 정확히 구분하고, 잘못된 오류 표시 및 시스템 일시 중지 중 의도치 않은 ‘이번에 완전히 충전’ 실행을 방지합니다.",
+                "macOS 15.8 のネイティブ 80% 充電上限の安定性を改善し、システムの最適化された充電による一時停止とアプリ制御を正確に区別して、誤ったエラー表示や一時停止中の意図しない「今回だけ満充電」の動作を防ぎます。"
+            ],
+            "release131MenuBarHeartbeat": [
+                "Increased status heartbeat tolerance to stop the menu bar icon from occasionally flickering or hiding.",
+                "放宽状态心跳容错，修复菜单栏图标偶发闪隐的问题。",
+                "Увеличен допуск интервала подтверждения статуса, чтобы значок в строке меню больше не мигал и не пропадал.",
+                "Tolérance accrue pour le signal d’activité de l’état afin d’éviter que l’icône de la barre des menus ne clignote ou ne disparaisse ponctuellement.",
+                "Die Toleranz für Status-Heartbeats wurde erhöht, um gelegentliches Flackern oder Ausblenden des Menüleistensymbols zu verhindern.",
+                "상태 하트비트 허용 범위를 넓혀 메뉴 막대 아이콘이 간헐적으로 깜박이거나 사라지는 문제를 수정했습니다.",
+                "状態ハートビートの許容時間を広げ、メニューバーアイコンがまれに点滅したり消えたりする問題を修正しました。"
+            ],
+            "release131AwakeDiagnostics": [
+                "Measured polling delay diagnostics against system awake time to eliminate false alerts after lid-closed sleep.",
+                "改为按系统清醒时间统计轮询延迟告警，过滤合盖休眠导致的误报。",
+                "Диагностика задержек опроса теперь измеряется по времени бодрствования системы, что исключает ложные предупреждения после сна с закрытой крышкой.",
+                "La détection des retards d’interrogation est désormais mesurée selon le temps d’éveil du système afin d’éviter les fausses alertes après la mise en veille capot fermé.",
+                "Abfrageverzögerungen werden nun anhand der aktiven Wachzeit des Systems gemessen, um Fehlalarme nach dem Ruhezustand mit geschlossenem Deckel zu vermeiden.",
+                "폴링 지연 진단을 시스템 깨어 있는 시간 기준으로 측정해 덮개를 닫은 잠자기 후 발생하는 잘못된 경고를 제거했습니다.",
+                "ポーリング遅延の診断をシステム稼働時間で計測するようにし、クラムシェルでのスリープ復帰後に発生する誤報をなくしました。"
+            ],
+            "release131ExternalIOKit": [
+                "Eliminated unnecessary IOKit warnings when no external drives are connected.",
+                "消除未连接外置硬盘时产生的多余 IOKit 警告日志。",
+                "Устранены лишние предупреждения IOKit при отсутствии подключённых внешних накопителей.",
+                "Suppression des avertissements IOKit superflus lorsqu’aucun disque externe n’est connecté.",
+                "Überflüssige IOKit-Warnungen bei nicht angeschlossenen externen Laufwerken wurden behoben.",
+                "외장 드라이브가 연결되어 있지 않을 때 불필요하게 기록되던 IOKit 경고를 제거했습니다.",
+                "外付けドライブが接続されていないときに不要な IOKit 警告が記録される問題を解消しました。"
+            ],
             "release13Monitoring": ["Refined charge monitoring to reduce redundant data updates in the background.", "优化充电状态监测机制，减少后台监测过程中不必要的重复数据更新。", "Оптимизирован мониторинг зарядки и сокращены повторные обновления данных в фоновом режиме.", "La surveillance de la charge évite davantage de mises à jour répétées en arrière-plan.", "Die Ladeüberwachung vermeidet überflüssige Datenaktualisierungen im Hintergrund.", "충전 상태 감시를 개선해 백그라운드에서 불필요하게 데이터를 갱신하는 횟수를 줄였습니다.", "充電状態の監視を改善し、バックグラウンドでの重複したデータ更新を減らしました。"],
             "release13NarrowWindow": ["The app window can be made narrower for easier use in split-screen and multi-window layouts.", "优化窗口尺寸适配，支持将应用窗口调整至更窄的宽度，提升分屏与多窗口使用效率。", "Окно можно сделать уже для удобной работы в режиме разделённого экрана и с несколькими окнами.", "La fenêtre peut être réduite en largeur pour faciliter l’utilisation en écran partagé ou avec plusieurs fenêtres.", "Das App-Fenster lässt sich schmaler einstellen, um geteilte Bildschirme und mehrere Fenster besser zu nutzen.", "앱 창을 더 좁게 조절할 수 있어 분할 화면과 여러 창을 함께 사용하기 편리합니다.", "ウインドウをより狭くできるようにし、分割表示や複数ウインドウでの操作性を高めました。"],
             "release13TemporaryFull": ["Fixed the menu bar showing Charge to Full This Time as active before it was confirmed.", "修复“本次充满”尚未确认生效时，菜单栏可能提前显示已开启的问题。", "Устранено преждевременное отображение разовой полной зарядки в строке меню до подтверждения.", "Correction d’un affichage prématuré de la charge complète ponctuelle dans la barre des menus avant sa confirmation.", "Die Menüleiste zeigt „Diesmal vollständig laden“ erst nach der Bestätigung als aktiv an.", "‘이번에 완전히 충전’이 확인되기 전에 메뉴 막대에 활성 상태가 표시되던 문제를 수정했습니다.", "「今回だけ満充電」が確認される前に、メニューバーで有効と表示される問題を修正しました。"],

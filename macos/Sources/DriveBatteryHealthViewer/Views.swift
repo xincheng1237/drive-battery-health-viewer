@@ -2050,7 +2050,19 @@ struct ChangelogRelease: Identifiable {
     let sections: [ChangelogSection]
 
     static func localized(for language: AppLanguage) -> [ChangelogRelease] {
-        [ChangelogRelease(version: "1.3", sections: [
+        [ChangelogRelease(version: applicationVersion, sections: [
+            ChangelogSection(kind: .improvement, items: [
+                L10n.text("release131SystemFullIcon", language),
+                L10n.text("release131PowerVisibility", language),
+                L10n.text("release131Persistence", language)
+            ]),
+            ChangelogSection(kind: .fix, items: [
+                L10n.text("release131Native80Stability", language),
+                L10n.text("release131MenuBarHeartbeat", language),
+                L10n.text("release131AwakeDiagnostics", language),
+                L10n.text("release131ExternalIOKit", language)
+            ])
+        ]), ChangelogRelease(version: "1.3", sections: [
             ChangelogSection(kind: .performance, items: [
                 L10n.text("release13Monitoring", language),
                 L10n.text("release13Performance", language),
