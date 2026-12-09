@@ -66,7 +66,7 @@ struct HistoryStore: Sendable {
         let formatter = Self.filenameDateFormatter()
         let entries: [(url: URL, recordDate: Date, modifiedDate: Date)] = historyFiles.compactMap { url in
             let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey])
-            guard values?.isRegularFile != false else { return nil }
+            guard values?.isRegularFile == true else { return nil }
             let modified = values?.contentModificationDate ?? .distantPast
             let recordDate = Self.recordDate(fromFilename: url.lastPathComponent, formatter: formatter) ?? modified
             return (url, recordDate, modified)

@@ -570,9 +570,9 @@ final class ChargeLimitAgentModel: ObservableObject {
             try fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
             try SecureAtomicFile.write(encoder.encode(updated), to: configurationURL, mode: 0o600)
             configuration = updated
-            if !(isPowerUIEightyOnly && updated.enabled && updated.fixedLimit == .oneHundred) {
-                cachedConfigurationSignature = fileSignature(at: configurationURL)
-            }
+            // A Helper or App write could interleave before the next stat.
+            // Only cache a signature paired with bytes read from disk.
+            cachedConfigurationSignature = nil
         } catch {
             // The root helper fails safe and restores normal charging if it can
             // no longer read a valid configuration. This UI never weakens file
