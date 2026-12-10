@@ -20,7 +20,7 @@ macOS: **1.3.1** · Windows: **1.0.6**
 ### Installation and updates
 
 - **macOS:** Open the DMG, drag the app into Applications, and launch it. For first-launch approval, choose Open in System Settings → Privacy & Security.
-- **Upgrading an older macOS app:** Quit the old app and install 1.3. Future updates are available in Settings → Check for Updates, with release notes, download, installation, and relaunch.
+- **Upgrading an older macOS app:** Quit the old app and install 1.3.1. Future updates are available in Settings → Check for Updates, with release notes, download, installation, and relaunch.
 - **Windows:** Run the installer and follow the setup wizard. Both compatibility and modern interfaces are included. See [BUILDING_WINDOWS.md](BUILDING_WINDOWS.md) for build information.
 
 ## macOS 1.3.1
