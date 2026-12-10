@@ -430,8 +430,8 @@ struct ChargeProtectionSection: View {
                         language: model.language
                     )
                 } else if let observation = manager.unownedPowerUIObservation {
-                    Label(model.t(observation == .pausedAtLimit ? "systemPowerUIPaused" : "systemPowerUIWaiting"),
-                          systemImage: "battery.75percent")
+                    Label(model.t(observation == .pausedAtLimit ? manager.systemPowerUIPausedLocalizationKey : "systemPowerUIWaiting"),
+                          systemImage: observation == .pausedAtLimit ? "checkmark.circle.fill" : "hourglass")
                         .interfaceFont(.footnote)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

@@ -8,14 +8,14 @@ View drive and battery health, manage charge protection, and browse saved report
 
 ## Download
 
-macOS: **1.3** · Windows: **1.0.6**
+macOS: **1.3.1** · Windows: **1.0.6**
 
 | Platform | Download | Requirements |
 | --- | --- | --- |
-| macOS | [Download DMG](https://github.com/xincheng1237/drive-battery-health-viewer/releases/download/v1.3/DriveBatteryHealthViewer_v1.3_macOS_Universal.dmg) | macOS 13 or later, Apple silicon and Intel Macs |
+| macOS | [Download DMG](https://github.com/xincheng1237/drive-battery-health-viewer/releases/download/v1.3.1/DriveBatteryHealthViewer_v1.3.1_macOS_Universal.dmg) | macOS 13 or later, Apple silicon and Intel Macs |
 | Windows | [Download installer](https://github.com/xincheng1237/drive-battery-health-viewer/releases/download/v1.0.6/DriveBatteryHealthViewer_v1.0.6_Windows_x64_Setup.exe) | Windows 7 or later, x64 |
 
-[macOS 1.3 release notes](https://github.com/xincheng1237/drive-battery-health-viewer/releases/tag/v1.3) · [All releases](https://github.com/xincheng1237/drive-battery-health-viewer/releases)
+[macOS 1.3.1 release notes](https://github.com/xincheng1237/drive-battery-health-viewer/releases/tag/v1.3.1) · [All releases](https://github.com/xincheng1237/drive-battery-health-viewer/releases)
 
 ### Installation and updates
 
@@ -23,12 +23,11 @@ macOS: **1.3** · Windows: **1.0.6**
 - **Upgrading an older macOS app:** Quit the old app and install 1.3. Future updates are available in Settings → Check for Updates, with release notes, download, installation, and relaunch.
 - **Windows:** Run the installer and follow the setup wizard. Both compatibility and modern interfaces are included. See [BUILDING_WINDOWS.md](BUILDING_WINDOWS.md) for build information.
 
-## macOS 1.3
+## macOS 1.3.1
 
-- **New** Automatic update checks with an optional reminder in Overview.
-- **Performance** Reduced redundant charging observations, component checks, and interface refreshes.
-- **Improved** The navigation capsule and page layouts adapt to narrower windows for split-screen use.
-- **Fixed** Charge protection status when settings change or macOS calibrates or temporarily allows a full charge. Improved recovery of the 80% limit after reconnecting power.
+- **Improved** Charging status distinguishes a macOS pause, a temporary full charge, and app-controlled limiting. At 100%, the app explains when limiting can resume.
+- **Refined** The menu bar charging icon and release notes scrolling, and reduced overhead during status refreshes.
+- **Fixed** Improved native 80% limit reliability and fixed occasional menu bar icon flicker and false warnings when no external drive is connected.
 
 ## Screenshots
 

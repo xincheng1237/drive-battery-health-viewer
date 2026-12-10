@@ -330,7 +330,7 @@ struct BatteryPowerNotice: View {
     var body: some View {
         if manager.unownedPowerUIObservation == .pausedAtLimit {
             if !manager.isSectionExpanded {
-                Text(model.t("systemPowerUIPaused")).interfaceFont(.footnote).foregroundStyle(.secondary)
+                Text(model.t(manager.systemPowerUIPausedLocalizationKey)).interfaceFont(.footnote).foregroundStyle(.secondary)
             }
         } else if let reason = BatteryPowerNoticeReason.resolve(
             externalConnected: battery.externalConnected, isCharging: battery.isCharging,

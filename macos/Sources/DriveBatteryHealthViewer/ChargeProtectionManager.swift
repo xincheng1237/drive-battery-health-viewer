@@ -23,6 +23,10 @@ final class ChargeProtectionManager: ObservableObject {
         systemCalibrationState?.defersChargeControl == true || systemChargeOverrideState?.defersChargeControl == true
     }
 
+    var systemPowerUIPausedLocalizationKey: String {
+        status?.batteryPercentage == 80 ? "systemPowerUIPaused" : "systemPowerUIPausedAboveLimit"
+    }
+
     static let sectionExpandedDefaultsKey = "chargeProtectionSectionExpanded"
     static let lastNativeLimitBoundaryDefaultsKey = "chargeProtectionLastNativeLimitBoundary"
     static let helperIdentifier = "com.chengxin.drivebatteryhealthviewer.chargehelper"

@@ -32,10 +32,12 @@ enum AgentL10n {
     private static let values: [AgentLanguage: [String: String]] = [
         .english: [
             "reached": "Charge limit reached (%d%%)",
-            "systemPowerUIPaused": "macOS has paused charging. The app’s 80% limit is not active.",
+            "systemPowerUIPaused": "macOS has paused charging at 80%.",
+            "systemPowerUIPausedAboveLimit": "macOS has paused charging.",
             "aboveLimit": "Charge protection active · Above the %d%% limit",
             "active": "Charge protection enabled (%d%% limit)",
             "unconfirmed": "Charge protection status unconfirmed",
+            "powerUIWaitingBelowFull": "The app will try to restore the charge limit when the battery is below 100% and power is connected.",
             "temporaryFullActive": "Charging to full this time",
             "systemFullActive": "Full charge temporarily allowed by macOS",
             "calibrationActive": "System battery calibration",
@@ -56,10 +58,12 @@ enum AgentL10n {
         ],
         .simplifiedChinese: [
             "reached": "已到达设定电量（%d%%）",
-            "systemPowerUIPaused": "macOS 已暂停充电，应用设置的 80% 上限尚未生效。",
+            "systemPowerUIPaused": "macOS 已在 80% 暂停充电",
+            "systemPowerUIPausedAboveLimit": "macOS 已暂停充电",
             "aboveLimit": "充电保护已生效，电量高于 %d%% 上限",
             "active": "充电保护已启用（上限 %d%%）",
             "unconfirmed": "充电保护状态待确认",
+            "powerUIWaitingBelowFull": "电量低于 100% 且接通电源后，将尝试恢复限充。",
             "temporaryFullActive": "本次正在充满",
             "systemFullActive": "系统临时允许充满",
             "calibrationActive": "系统正在校准电池",
@@ -80,10 +84,12 @@ enum AgentL10n {
         ],
         .russian: [
             "reached": "Достигнут предел заряда (%d%%)",
-            "systemPowerUIPaused": "macOS приостановила зарядку. Лимит 80% в приложении пока не действует.",
+            "systemPowerUIPaused": "macOS приостановила зарядку на 80 %.",
+            "systemPowerUIPausedAboveLimit": "macOS приостановила зарядку.",
             "aboveLimit": "Защита зарядки активна · Заряд выше лимита %d%%",
             "active": "Защита зарядки включена (предел %d%%)",
             "unconfirmed": "Состояние защиты зарядки не подтверждено",
+            "powerUIWaitingBelowFull": "Приложение попытается восстановить ограничение, когда заряд будет ниже 100 % и питание будет подключено.",
             "temporaryFullActive": "Выполняется разовая полная зарядка",
             "systemFullActive": "macOS временно разрешает полную зарядку",
             "calibrationActive": "Системная калибровка аккумулятора",
@@ -102,10 +108,12 @@ enum AgentL10n {
         ],
         .french: [
             "reached": "Limite de charge atteinte (%d%%)",
-            "systemPowerUIPaused": "macOS a suspendu la charge. La limite de 80 % de l’app n’est pas encore active.",
+            "systemPowerUIPaused": "macOS a suspendu la charge à 80 %.",
+            "systemPowerUIPausedAboveLimit": "macOS a suspendu la charge.",
             "aboveLimit": "Protection active · Charge au-dessus de la limite de %d%%",
             "active": "Protection de charge activée (limite de %d %%)",
             "unconfirmed": "État de la protection de charge à confirmer",
+            "powerUIWaitingBelowFull": "L’app tentera de rétablir la limite lorsque la batterie sera sous 100 % et que l’alimentation sera branchée.",
             "temporaryFullActive": "Charge complète en cours pour cette fois",
             "systemFullActive": "Charge complète temporairement autorisée",
             "calibrationActive": "Étalonnage système de la batterie",
@@ -124,10 +132,12 @@ enum AgentL10n {
         ],
         .german: [
             "reached": "Ladegrenze erreicht (%d%%)",
-            "systemPowerUIPaused": "macOS hat das Laden pausiert. Die 80-%-Grenze der App ist noch nicht aktiv.",
+            "systemPowerUIPaused": "macOS hat das Laden bei 80 % pausiert.",
+            "systemPowerUIPausedAboveLimit": "macOS hat das Laden pausiert.",
             "aboveLimit": "Ladeschutz aktiv · Ladestand über dem Limit von %d%%",
             "active": "Ladeschutz aktiviert (Grenze: %d %%)",
             "unconfirmed": "Ladeschutzstatus nicht bestätigt",
+            "powerUIWaitingBelowFull": "Die App versucht, die Ladegrenze bei einem Akkustand unter 100 % und angeschlossenem Netzteil wiederherzustellen.",
             "temporaryFullActive": "Dieses Mal wird vollständig geladen",
             "systemFullActive": "Vollladung durch macOS vorübergehend erlaubt",
             "calibrationActive": "System-Batteriekalibrierung",
@@ -146,10 +156,12 @@ enum AgentL10n {
         ],
         .korean: [
             "reached": "설정한 충전량에 도달함(%d%%)",
-            "systemPowerUIPaused": "macOS가 충전을 일시 중지했습니다. 앱의 80% 한도는 아직 적용되지 않았습니다.",
+            "systemPowerUIPaused": "macOS가 80%에서 충전을 일시 중지했습니다.",
+            "systemPowerUIPausedAboveLimit": "macOS가 충전을 일시 중지했습니다.",
             "aboveLimit": "충전 보호 작동 중 · 충전량이 %d%% 한도 초과",
             "active": "충전 보호가 켜짐(한도 %d%%)",
             "unconfirmed": "충전 보호 상태 확인 대기 중",
+            "powerUIWaitingBelowFull": "배터리 잔량이 100% 미만이고 전원이 연결되면 충전 한도를 복원합니다.",
             "temporaryFullActive": "이번에는 완전 충전 중",
             "systemFullActive": "시스템이 일시적으로 완전 충전 허용",
             "calibrationActive": "시스템 배터리 보정 중",
@@ -168,10 +180,12 @@ enum AgentL10n {
         ],
         .japanese: [
             "reached": "設定した充電量に到達（%d%%）",
-            "systemPowerUIPaused": "macOS が充電を一時停止しています。アプリの 80% 上限はまだ適用されていません。",
+            "systemPowerUIPaused": "macOS が 80% で充電を一時停止しました。",
+            "systemPowerUIPausedAboveLimit": "macOS が充電を一時停止しました。",
             "aboveLimit": "充電保護が有効 · 現在の充電量は上限 %d%% を超えています",
             "active": "充電保護が有効（上限 %d%%）",
             "unconfirmed": "充電保護の状態は未確認です",
+            "powerUIWaitingBelowFull": "充電量が100%未満で電源に接続されると、充電上限の復元を試みます。",
             "temporaryFullActive": "今回だけ満充電中",
             "systemFullActive": "システムが一時的にフル充電を許可",
             "calibrationActive": "システムによるバッテリー校正中",
@@ -206,6 +220,7 @@ enum AgentL10n {
 enum ChargeLimitAgentPresentationState: Equatable {
     case protectionActive
     case protectionUnconfirmed
+    case waitingForBatteryBelowFull
     case systemPausedAtLimit
     case limitReached
     case aboveLimit
@@ -232,7 +247,8 @@ enum ChargeLimitAgentPresentationState: Equatable {
         case .systemTemporaryFullCharge, .systemFullChargeAwaitingConfirmation,
              .attentionRequired, .systemPausedAtLimit, .limitReached, .aboveLimit:
             return true
-        case .temporaryFullChargeRequested, .temporaryFullCharge, .protectionActive, .protectionUnconfirmed:
+        case .temporaryFullChargeRequested, .temporaryFullCharge, .protectionActive,
+             .protectionUnconfirmed, .waitingForBatteryBelowFull:
             return false
         }
     }
@@ -262,6 +278,9 @@ enum ChargeLimitAgentPresentationState: Equatable {
         }
         if resolvedUnownedPowerUIObservation(configuration: configuration, status: status, now: now) == .pausedAtLimit {
             return .systemPausedAtLimit
+        }
+        if pendingPowerUIPolicyReport(configuration: configuration, status: status, now: now)?.batteryPercentage == 100 {
+            return .waitingForBatteryBelowFull
         }
         if configuration.enabled, configuration.fixedLimit != .oneHundred,
            !hasCurrentChargeProtectionReport(configuration: configuration, status: status, now: now) {
@@ -410,8 +429,11 @@ final class ChargeLimitAgentModel: ObservableObject {
             return AgentL10n.active(configuration.fixedLimit.rawValue, language: language)
         case .protectionUnconfirmed:
             return AgentL10n.text("unconfirmed", language: language)
+        case .waitingForBatteryBelowFull:
+            return AgentL10n.text("powerUIWaitingBelowFull", language: language)
         case .systemPausedAtLimit:
-            return AgentL10n.text("systemPowerUIPaused", language: language)
+            let key = status?.batteryPercentage == 80 ? "systemPowerUIPaused" : "systemPowerUIPausedAboveLimit"
+            return AgentL10n.text(key, language: language)
         case .limitReached:
             return AgentL10n.reached(configuration.fixedLimit.rawValue, language: language)
         case .aboveLimit:

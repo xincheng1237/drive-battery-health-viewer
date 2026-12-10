@@ -6,10 +6,21 @@ struct ChargeLimitAgentPopoverView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label(
-                model.statusItemLabel,
-                systemImage: presentationSystemImage
-            )
+            Label {
+                Text(model.statusItemLabel)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                if model.presentationState == .systemPausedAtLimit,
+                   let glyph = ChargeLimitAgentStatusItemController.reachedLimitImage() {
+                    Image(nsImage: glyph)
+                        .renderingMode(.template)
+                        .accessibilityHidden(true)
+                } else {
+                    Image(systemName: presentationSystemImage)
+                        .accessibilityHidden(true)
+                }
+            }
             .font(.headline)
             if let calibration = model.systemCalibrationState, calibration.defersChargeControl {
                 Text(calibration == .awaitingConfirmation
@@ -70,7 +81,7 @@ struct ChargeLimitAgentPopoverView: View {
     private var presentationSystemImage: String {
         switch model.presentationState {
         case .protectionActive, .systemPausedAtLimit: return "battery.75percent"
-        case .protectionUnconfirmed, .temporaryFullChargeRequested: return "clock"
+        case .protectionUnconfirmed, .waitingForBatteryBelowFull, .temporaryFullChargeRequested: return "clock"
         case .limitReached: return "battery.100percent"
         case .aboveLimit: return "battery.75percent"
         case .temporaryFullCharge, .systemTemporaryFullCharge: return "bolt.fill"

@@ -11,7 +11,7 @@ import Testing
 struct ChargeStatusSafetyTests {
     enum ConnectedState: CaseIterable {
         case systemFull, systemFullPending, calibrating, calibrationPending, failure
-        case systemPause, limitReached, aboveLimit
+        case systemPause, limitReached, aboveLimit, waitingBelowFull
     }
 
     @Test(arguments: ConnectedState.allCases)
@@ -57,6 +57,11 @@ struct ChargeStatusSafetyTests {
             expected = .limitReached
         case .aboveLimit:
             expected = .aboveLimit
+        case .waitingBelowFull:
+            report.batteryPercentage = 100
+            report.holding = false
+            report.powerUIPolicyConfirmed = false
+            expected = .waitingForBatteryBelowFull
         }
 
         for connected: Bool? in [true, false, nil, true] {
@@ -64,7 +69,8 @@ struct ChargeStatusSafetyTests {
             try fixture.write(report)
             agent.reload(now: now)
             manager.reloadStatus(now: now)
-            #expect(agent.shouldShowStatusItem == (connected == true))
+            #expect(agent.shouldShowStatusItem == (connected == true && scenario != .waitingBelowFull))
+            #expect(manager.isWaitingForBatteryBelowFull == (scenario == .waitingBelowFull))
             if connected == true {
                 #expect(agent.presentationState == expected)
             }
@@ -89,10 +95,16 @@ struct ChargeStatusSafetyTests {
             let image = try #require(ChargeLimitAgentStatusItemController.statusItemImage(for: state))
             #expect(image.isTemplate)
         }
-        let hidden: [State] = [.protectionUnconfirmed, .temporaryFullChargeRequested, .temporaryFullCharge]
+        let hidden: [State] = [
+            .protectionUnconfirmed, .waitingForBatteryBelowFull, .temporaryFullChargeRequested, .temporaryFullCharge
+        ]
         for state in hidden {
             #expect(ChargeLimitAgentStatusItemController.statusItemImage(for: state) == nil)
         }
+        let pausedGlyph = try #require(ChargeLimitAgentStatusItemController.statusItemImage(for: .systemPausedAtLimit))
+        let limitGlyph = try #require(ChargeLimitAgentStatusItemController.reachedLimitImage())
+        let pausedPixels = try #require(pausedGlyph.tiffRepresentation)
+        #expect(pausedPixels == limitGlyph.tiffRepresentation)
         let fullChargeGlyph = ChargeLimitAgentStatusItemController.systemFullChargeImage()
         #expect(fullChargeGlyph.isTemplate)
         #expect(fullChargeGlyph.size == NSSize(width: 24, height: 16))

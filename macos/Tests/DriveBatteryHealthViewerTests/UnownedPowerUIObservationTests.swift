@@ -124,10 +124,23 @@ struct UnownedPowerUIObservationTests {
     }
 
     @Test(arguments: AgentLanguage.allCases.filter { $0 != .system })
+    func waitingBelowFullCopyMatchesAcrossBothInterfaces(_ language: AgentLanguage) throws {
+        let appLanguage = try #require(AppLanguage(rawValue: language.rawValue))
+        let key = "powerUIWaitingBelowFull"
+        let copy = AgentL10n.text(key, language: language)
+        #expect(copy.contains("100"))
+        #expect(copy == L10n.text(key, appLanguage))
+    }
+
+    @Test(arguments: AgentLanguage.allCases.filter { $0 != .system })
     func pauseCopyMatchesAcrossBothInterfaces(_ language: AgentLanguage) throws {
         let appLanguage = try #require(AppLanguage(rawValue: language.rawValue))
         let copy = AgentL10n.text("systemPowerUIPaused", language: language)
         #expect(copy.contains("macOS") && copy.contains("80"))
         #expect(copy == L10n.text("systemPowerUIPaused", appLanguage))
+        if language == .simplifiedChinese { #expect(copy == "macOS 已在 80% 暂停充电") }
+        let aboveLimit = AgentL10n.text("systemPowerUIPausedAboveLimit", language: language)
+        #expect(aboveLimit.contains("macOS") && !aboveLimit.contains("80"))
+        #expect(aboveLimit == L10n.text("systemPowerUIPausedAboveLimit", appLanguage))
     }
 }
