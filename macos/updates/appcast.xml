@@ -2,6 +2,82 @@
 IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
 --><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
 <channel><title>Drive &amp; Battery Health Viewer for macOS</title>
+<item><title>Version 1.3.1</title><pubDate>Fri, 11 Dec 2026 01:32:09 GMT</pubDate>
+<sparkle:version>77</sparkle:version><sparkle:shortVersionString>1.3.1</sparkle:shortVersionString>
+<sparkle:minimumSystemVersion>13.0.0</sparkle:minimumSystemVersion>
+<description xml:lang="en" sparkle:format="plain-text">Improvements
+• Unified the menu bar icon for system temporary full charging with the existing battery style, and refined the release notes scrollbar.
+• Automatically closes the menu bar popover and fades out the icon when power is unplugged or unknown, while keeping system override and calibration notices in Overview.
+• Hardened atomic file writes for charge protection settings and status, and prevented unbounded growth of saved history.
+
+Fixes
+• Fixed macOS 15.8 native 80% charge limit handling to distinguish system optimized-charging pauses from app control, avoiding false error messages and unintended Charge to Full This Time triggers.
+• Increased status heartbeat tolerance to stop the menu bar icon from occasionally flickering or hiding.
+• Measured polling delay diagnostics against system awake time to eliminate false alerts after lid-closed sleep.
+• Eliminated unnecessary IOKit warnings when no external drives are connected.</description>
+<description xml:lang="zh-Hans" sparkle:format="plain-text">优化改进
+• 统一系统临时充满电时的菜单栏图标样式，使其与现有电池图标保持一致，并优化更新日志滚动条交互。
+• 拔除电源或供电状态未知时自动收起菜单栏弹窗并淡出图标，同时在概览中保留系统临时满充与校准说明。
+• 加固充电保护配置与状态文件的原子写入，并限制历史记录无限增长。
+
+问题修复
+• 改进 macOS 15.8 原生 80% 充电上限稳定性，准确区分系统优化充电停充与应用接管状态，消除误报红字并避免系统暂停期间误触发“本次充满”。
+• 放宽状态心跳容错，修复菜单栏图标偶发闪隐的问题。
+• 改为按系统清醒时间统计轮询延迟告警，过滤合盖休眠导致的误报。
+• 消除未连接外置硬盘时产生的多余 IOKit 警告日志。</description>
+<description xml:lang="ru" sparkle:format="plain-text">Улучшения
+• Значок временной полной зарядки в строке меню приведён к единому стилю с остальными значками батареи, а полоса прокрутки журнала изменений доработана.
+• При отключении питания или неизвестном статусе питания всплывающее окно автоматически закрывается и значок плавно скрывается, а пояснения о временной зарядке и калибровке остаются в обзоре.
+• Усилена атомарная запись файлов настроек и состояния защиты зарядки, а также предотвращён бесконечный рост сохранённой истории.
+
+Исправления
+• Повышена стабильность нативного лимита 80 % в macOS 15.8: приостановка оптимизированной зарядкой системы корректно отличается от управления приложением, что устраняет ложные ошибки и случайный запуск разовой полной зарядки.
+• Увеличен допуск интервала подтверждения статуса, чтобы значок в строке меню больше не мигал и не пропадал.
+• Диагностика задержек опроса теперь измеряется по времени бодрствования системы, что исключает ложные предупреждения после сна с закрытой крышкой.
+• Устранены лишние предупреждения IOKit при отсутствии подключённых внешних накопителей.</description>
+<description xml:lang="fr" sparkle:format="plain-text">Améliorations
+• Harmonisation de l’icône de charge complète temporaire du système dans la barre des menus avec les autres icônes de batterie, et amélioration de la barre de défilement des notes de version.
+• Fermeture automatique de la fenêtre contextuelle et disparition progressive de l’icône lorsque l’alimentation est débranchée ou incertaine, tout en conservant les explications sur la charge temporaire et l’étalonnage dans Aperçu.
+• Renforcement de l’écriture atomique des fichiers de réglage et d’état de protection de charge, et limitation de l’historique enregistré afin d’éviter une croissance illimitée.
+
+Correctifs
+• Amélioration de la stabilité de la limite native à 80 % sur macOS 15.8 : les pauses de charge optimisée du système sont distinguées du contrôle de l’app, évitant les fausses alertes et le déclenchement involontaire de Charger complètement cette fois.
+• Tolérance accrue pour le signal d’activité de l’état afin d’éviter que l’icône de la barre des menus ne clignote ou ne disparaisse ponctuellement.
+• La détection des retards d’interrogation est désormais mesurée selon le temps d’éveil du système afin d’éviter les fausses alertes après la mise en veille capot fermé.
+• Suppression des avertissements IOKit superflus lorsqu’aucun disque externe n’est connecté.</description>
+<description xml:lang="de" sparkle:format="plain-text">Verbesserungen
+• Das Menüleistensymbol für vorübergehendes vollständiges Laden durch das System wurde an den Stil der übrigen Akkusymbole angepasst und die Bildlaufleiste der Versionshinweise verfeinert.
+• Beim Trennen des Netzteils oder bei unklarem Stromstatus schließt sich das Menüleisten-Popover automatisch und das Symbol wird ausgeblendet, während Hinweise zu vorübergehendem Laden und Kalibrierung in der Übersicht erhalten bleiben.
+• Atomares Schreiben von Ladeschutz-Einstellungen und -Statusdateien wurde gehärtet und ein unbegrenztes Anwachsen gespeicherter Verlaufsdaten verhindert.
+
+Fehlerbehebungen
+• Die Stabilität des nativen 80-%-Ladelimits unter macOS 15.8 wurde verbessert: Systempausen beim optimierten Laden werden zuverlässig von der App-Steuerung unterschieden, was Fehlermeldungen und versehentliches Auslösen von „Diesmal vollständig laden“ verhindert.
+• Die Toleranz für Status-Heartbeats wurde erhöht, um gelegentliches Flackern oder Ausblenden des Menüleistensymbols zu verhindern.
+• Abfrageverzögerungen werden nun anhand der aktiven Wachzeit des Systems gemessen, um Fehlalarme nach dem Ruhezustand mit geschlossenem Deckel zu vermeiden.
+• Überflüssige IOKit-Warnungen bei nicht angeschlossenen externen Laufwerken wurden behoben.</description>
+<description xml:lang="ko" sparkle:format="plain-text">개선 사항
+• 시스템 일시 완충 시 표시되는 메뉴 막대 아이콘을 기존 배터리 아이콘 스타일과 통일하고, 업데이트 기록 스크롤 막대 동작을 다듬었습니다.
+• 전원을 분리하거나 전원 상태가 불명확하면 메뉴 막대 팝오버를 자동으로 닫고 아이콘을 서서히 숨기며, 개요에서는 시스템 일시 완충 및 보정 안내를 계속 표시합니다.
+• 충전 보호 설정 및 상태 파일의 원자적 쓰기를 강화하고 저장된 기록이 무한히 늘어나지 않도록 제한했습니다.
+
+문제 수정
+• macOS 15.8 네이티브 80% 충전 한도의 안정성을 개선해 시스템의 최적화된 충전 일시 중지와 앱 제어를 정확히 구분하고, 잘못된 오류 표시 및 시스템 일시 중지 중 의도치 않은 ‘이번에 완전히 충전’ 실행을 방지합니다.
+• 상태 하트비트 허용 범위를 넓혀 메뉴 막대 아이콘이 간헐적으로 깜박이거나 사라지는 문제를 수정했습니다.
+• 폴링 지연 진단을 시스템 깨어 있는 시간 기준으로 측정해 덮개를 닫은 잠자기 후 발생하는 잘못된 경고를 제거했습니다.
+• 외장 드라이브가 연결되어 있지 않을 때 불필요하게 기록되던 IOKit 경고를 제거했습니다.</description>
+<description xml:lang="ja" sparkle:format="plain-text">改善
+• システムの一時的な満充電時に表示されるメニューバーアイコンを既存のバッテリーアイコンと統一し、更新履歴のスクロールバーを調整しました。
+• 電源が抜かれたり電源状態が不明になったりするとメニューバーのポップオーバーを自動的に閉じてアイコンをフェードアウトさせつつ、概要にはシステムの一時満充電と校正の説明を残します。
+• 充電保護の設定および状態ファイルのアトミック書き込みを強化し、履歴の無制限な増加を抑えました。
+
+修正
+• macOS 15.8 のネイティブ 80% 充電上限の安定性を改善し、システムの最適化された充電による一時停止とアプリ制御を正確に区別して、誤ったエラー表示や一時停止中の意図しない「今回だけ満充電」の動作を防ぎます。
+• 状態ハートビートの許容時間を広げ、メニューバーアイコンがまれに点滅したり消えたりする問題を修正しました。
+• ポーリング遅延の診断をシステム稼働時間で計測するようにし、クラムシェルでのスリープ復帰後に発生する誤報をなくしました。
+• 外付けドライブが接続されていないときに不要な IOKit 警告が記録される問題を解消しました。</description>
+
+<enclosure url="https://github.com/xincheng1237/drive-battery-health-viewer/releases/download/v1.3.1/DriveBatteryHealthViewer_v1.3.1_macOS_Universal.zip" sparkle:edSignature="foPxNFulxu0N9PO4/oAYcSPzazcunosbH3sb1P7+GDH6RpzCjM/WVpjQ2WcvTcl3fkqZa/SJcNxuudISBBA+Dw==" length="6732381" type="application/octet-stream"/>
+</item>
 <item><title>Version 1.3</title><pubDate>Thu, 12 Nov 2026 04:44:34 +0000</pubDate>
 <sparkle:version>53</sparkle:version><sparkle:shortVersionString>1.3</sparkle:shortVersionString>
 <sparkle:minimumSystemVersion>13.0.0</sparkle:minimumSystemVersion>
@@ -201,6 +277,6 @@ Fehlerbehebungen
 • 更新履歴を開いているとアプリを正常に終了できない問題を修正しました。</description>
 <enclosure url="https://github.com/xincheng1237/drive-battery-health-viewer/releases/download/v1.2/DriveBatteryHealthViewer_v1.2_build35_macOS_Universal.zip" sparkle:edSignature="s59yoc1xqriUkT63vykjdreMZF1DFx3k3I9qSnNwY0ChBhtfMCSLxC5zQ0mkuCQ7PiCdboEXCQM3OCFsl8eyDA==" length="6281935" type="application/octet-stream"></enclosure>
 </item></channel></rss><!-- sparkle-signatures:
-edSignature: UxmnbfprgLfGfGdCk+ohvxs1eHiMznfjvA4srBkCAsbS6jbL+9R6/aBMUBj7JdQw+vXKAP0Iee8lJKBbEjBHAg==
-length: 20154
+edSignature: f9IX35ojKeK5PcaFzbk5kZkvt7ezFxn7dO727OeXWdSuyDg6OxPpn+SsC3QX8SSB4LTs1wM1TkxXElsIP7DfAg==
+length: 30430
 -->

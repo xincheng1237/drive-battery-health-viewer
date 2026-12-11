@@ -58,9 +58,10 @@ struct UpdateAndWindowTests {
         tampered[0] ^= 1
         #expect(!key.isValidSignature(signature, for: tampered))
 
-        // This is the published feed baseline. The local Beta has its own
-        // version and build assertions in the Info.plist test above.
+        // The published feed and the local Info.plist have independent version assertions.
         let releases = [
+            (version: "1.3.1", build: "77", filename: "DriveBatteryHealthViewer_v1.3.1_macOS_Universal.zip",
+             length: "6732381", signature: "foPxNFulxu0N9PO4/oAYcSPzazcunosbH3sb1P7+GDH6RpzCjM/WVpjQ2WcvTcl3fkqZa/SJcNxuudISBBA+Dw=="),
             (version: "1.3", build: "53", filename: "DriveBatteryHealthViewer_v1.3-build53_macOS_Universal.zip",
              length: "6578002", signature: "fLAyw8JsLVMZp3tA9eJa30ytN0zWg+1jwWyzKKj3lJgjIzfcmQqi8SEkshWPu+zpjOkNMCHv6kDC0WLGWJFXCw=="),
             (version: "1.2", build: "35", filename: "DriveBatteryHealthViewer_v1.2_build35_macOS_Universal.zip",
